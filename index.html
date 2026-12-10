@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AET Pricelist</title>
+<style>
+  :root {
+    --ink: #1a1d23; --ink-faint: #6b7280; --bg: #f7f7f8; --card: #ffffff;
+    --border: #e5e7eb; --accent: #0f766e; --danger: #b91c1c;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --ink: #e8e8ea; --ink-faint: #9aa0aa; --bg: #15171a; --card: #1e2125;
+      --border: #30343a; --accent: #2dd4bf; --danger: #f87171;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg); color: var(--ink); }
+  header { padding: 14px 16px; border-bottom: 1px solid var(--border); display:flex; align-items:center;
+    justify-content: space-between; gap: 12px; flex-wrap: wrap; background: var(--card); }
+  header h1 { font-size: 18px; margin: 0; }
+  #authBox, #userBox { display:flex; gap:8px; align-items:center; }
+  input, select, button { font-size: 14px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--bg); color: var(--ink); }
+  button { cursor:pointer; background: var(--accent); color: #fff; border: none; }
+  button.secondary { background: var(--bg); color: var(--ink); border: 1px solid var(--border); }
+  main { max-width: 1000px; margin: 0 auto; padding: 16px; }
+  .toolbar { display:flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+  .toolbar input[type=text] { flex: 1; min-width: 200px; }
+  .grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(260px,1fr)); gap: 12px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; cursor:pointer; }
+  .card:hover { border-color: var(--accent); }
+  .card h3 { margin: 0 0 4px; font-size: 15px; }
+  .muted { color: var(--ink-faint); font-size: 13px; }
+  .score { display:inline-block; font-size:12px; background: var(--bg); border:1px solid var(--border);
+    border-radius:6px; padding:2px 6px; margin-right:6px; }
+  #detail { display:none; }
+  #detail.open { display:block; }
+  #hotelList.hidden { display:none; }
+  table { width:100%; border-collapse: collapse; margin: 8px 0 16px; font-size: 13px; }
+  th, td { text-align:left; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+  th { color: var(--ink-faint); font-weight:600; }
+  .back { margin-bottom: 12px; }
+  .section-title { font-size: 14px; font-weight:600; margin: 18px 0 4px; }
+  .note { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; margin: 6px 0; font-size: 13px; }
+  .note.internal { border-left: 3px solid var(--accent); }
+  .price-tbc { color: var(--danger); font-weight: 600; }
+  textarea { width:100%; font-family: inherit; font-size: 13px; padding: 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--ink); }
+  .hidden { display:none !important; }
+  #loginError { color: var(--danger); font-size: 13px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>AET Pricelist</h1>
+  <div id="authBox">
+    <input type="email" id="loginEmail" placeholder="email">
+    <input type="password" id="loginPassword" placeholder="adgangskode">
+    <button id="loginBtn">Log ind</button>
+    <button class="secondary" id="forgotBtn" type="button">Glemt adgangskode?</button>
+    <span id="loginError"></span>
+  </div>
+  <div id="recoverBox" class="hidden">
+    <span class="muted">Vælg en ny adgangskode:</span>
+    <input type="password" id="newPassword" placeholder="ny adgangskode">
+    <button id="setNewPasswordBtn">Gem adgangskode</button>
+    <span id="recoverError"></span>
+  </div>
+  <div id="userBox" class="hidden">
+    <span class="muted" id="whoami"></span>
+    <button class="secondary" id="logoutBtn">Log ud</button>
+  </div>
+</header>
+
+<main>
+  <div id="hotelList">
+    <div class="toolbar">
+      <input type="text" id="search" placeholder="Søg hotelnavn...">
+      <select id="countryFilter"><option value="">Alle lande</option></select>
+    </div>
+    <div class="muted" id="listStatus">Log ind for at se hoteller.</div>
+    <div class="grid" id="grid"></div>
+  </div>
+
+  <div id="detail">
+    <button class="secondary back" id="backBtn">&larr; Tilbage til liste</button>
+    <div id="detailContent"></div>
+  </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const SUPABASE_URL = "https://llmkdvyacgnsmydmztle.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable__QPlYvGZ6QLZ-bBnRkT3zQ_7OWUaqwg";
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+let allHotels = [];
+let myOrgIds = [];
+
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function fmtMoney(n, cur) {
+  if (n == null) return "–";
+  return new Intl.NumberFormat("da-DK", {maximumFractionDigits:0}).format(n) + " " + (cur || "");
+}
+function todayISO() {
+  return new Date().toISOString().slice(0,10);
+}
+
+async function refreshAuthUI() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (session) {
+    document.getElementById("authBox").classList.add("hidden");
+    document.getElementById("userBox").classList.remove("hidden");
+    document.getElementById("whoami").textContent = session.user.email;
+    const { data: mems } = await sb.from("memberships").select("org_id").eq("user_id", session.user.id);
+    myOrgIds = (mems || []).map(m => m.org_id);
+    document.getElementById("listStatus").textContent = "Indlæser hoteller...";
+    await loadHotels();
+  } else {
+    document.getElementById("authBox").classList.remove("hidden");
+    document.getElementById("userBox").classList.add("hidden");
+    document.getElementById("listStatus").textContent = "Log ind for at se hoteller.";
+    document.getElementById("grid").innerHTML = "";
+  }
+}
+
+document.getElementById("loginBtn").addEventListener("click", async () => {
+  const email = document.getElementById("loginEmail").value.trim();
+  const password = document.getElementById("loginPassword").value;
+  document.getElementById("loginError").textContent = "";
+  const { error } = await sb.auth.signInWithPassword({ email, password });
+  if (error) {
+    document.getElementById("loginError").textContent = error.message;
+    return;
+  }
+  await refreshAuthUI();
+});
+document.getElementById("logoutBtn").addEventListener("click", async () => {
+  await sb.auth.signOut();
+  await refreshAuthUI();
+});
+document.getElementById("forgotBtn").addEventListener("click", async () => {
+  const email = document.getElementById("loginEmail").value.trim();
+  if (!email) { document.getElementById("loginError").textContent = "Skriv din email ovenfor først."; return; }
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: window.location.href });
+  document.getElementById("loginError").textContent = error ? error.message : "Mail sendt — tjek din indbakke.";
+});
+document.getElementById("setNewPasswordBtn").addEventListener("click", async () => {
+  const password = document.getElementById("newPassword").value;
+  const { error } = await sb.auth.updateUser({ password });
+  if (error) { document.getElementById("recoverError").textContent = error.message; return; }
+  document.getElementById("recoverBox").classList.add("hidden");
+  await refreshAuthUI();
+});
+
+sb.auth.onAuthStateChange((event) => {
+  if (event === "PASSWORD_RECOVERY") {
+    document.getElementById("authBox").classList.add("hidden");
+    document.getElementById("recoverBox").classList.remove("hidden");
+    return;
+  }
+  refreshAuthUI();
+});
+
+async function loadHotels() {
+  const { data, error } = await sb.from("hotels")
+    .select("id,name,area,currency,stars_official,status,destinations(name,countries(name)),hotel_scores(source,score)")
+    .order("name");
+  if (error) {
+    document.getElementById("listStatus").textContent = "Fejl: " + error.message;
+    return;
+  }
+  allHotels = data || [];
+  document.getElementById("listStatus").textContent = allHotels.length + " hoteller";
+  const countries = [...new Set(allHotels.map(h => h.destinations?.countries?.name).filter(Boolean))].sort();
+  const sel = document.getElementById("countryFilter");
+  sel.innerHTML = '<option value="">Alle lande</option>' + countries.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
+  renderGrid();
+}
+
+function renderGrid() {
+  const q = document.getElementById("search").value.trim().toLowerCase();
+  const country = document.getElementById("countryFilter").value;
+  const grid = document.getElementById("grid");
+  const filtered = allHotels.filter(h => {
+    if (q && !h.name.toLowerCase().includes(q)) return false;
+    if (country && h.destinations?.countries?.name !== country) return false;
+    return true;
+  });
+  grid.innerHTML = filtered.map(h => {
+    const scores = (h.hotel_scores || []).map(s => `<span class="score">${esc(s.source)} ${s.score}</span>`).join("");
+    const dest = h.destinations ? `${esc(h.destinations.name)}, ${esc(h.destinations.countries?.name || "")}` : "";
+    return `<div class="card" data-id="${h.id}">
+      <h3>${esc(h.name)}</h3>
+      <div class="muted">${dest}${h.area ? " · " + esc(h.area) : ""}</div>
+      <div style="margin-top:6px;">${scores}</div>
+    </div>`;
+  }).join("");
+  grid.querySelectorAll(".card").forEach(el => {
+    el.addEventListener("click", () => openHotel(el.dataset.id));
+  });
+}
+document.getElementById("search").addEventListener("input", renderGrid);
+document.getElementById("countryFilter").addEventListener("change", renderGrid);
+
+document.getElementById("backBtn").addEventListener("click", () => {
+  document.getElementById("detail").classList.remove("open");
+  document.getElementById("hotelList").classList.remove("hidden");
+});
+
+async function openHotel(hotelId) {
+  document.getElementById("hotelList").classList.add("hidden");
+  const detail = document.getElementById("detail");
+  detail.classList.add("open");
+  const content = document.getElementById("detailContent");
+  content.innerHTML = "Indlæser...";
+
+  const hotel = allHotels.find(h => h.id === hotelId);
+  const [{ data: roomTypes }, { data: contracts }, { data: notes }] = await Promise.all([
+    sb.from("room_types").select("id,name,sort_order").eq("hotel_id", hotelId).order("sort_order"),
+    sb.from("contracts").select("id").eq("hotel_id", hotelId),
+    sb.from("hotel_notes").select("id,kind,short_text,long_text,visibility,owner_org,archived_at").eq("hotel_id", hotelId).is("archived_at", null),
+  ]);
+  const contractIds = (contracts || []).map(c => c.id);
+  const roomTypeIds = (roomTypes || []).map(r => r.id);
+
+  const [{ data: rates }, { data: rules }] = await Promise.all([
+    roomTypeIds.length ? sb.from("rates").select("id,room_type_id,period_id,occupancy,meal_plan,amount,on_request,rate_periods(date_from,date_to)").in("room_type_id", roomTypeIds) : Promise.resolve({data:[]}),
+    contractIds.length ? sb.from("rules").select("id,type,label,text,amount,amount_type,per,date_from,date_to,room_type_ids").in("contract_id", contractIds) : Promise.resolve({data:[]}),
+  ]);
+
+  const today = todayISO();
+  const ratesByRoom = {};
+  (rates || []).forEach(r => {
+    (ratesByRoom[r.room_type_id] = ratesByRoom[r.room_type_id] || []).push(r);
+  });
+
+  function roomPriceBlock(rt) {
+    const rows = ratesByRoom[rt.id] || [];
+    const current = rows.filter(r => !r.rate_periods || r.rate_periods.date_to >= today);
+    const usable = current.length ? current : rows;
+    const priced = usable.filter(r => r.amount != null);
+    if (!rows.length || (!priced.length && !usable.some(r => r.on_request))) {
+      return `<tr><td colspan="4" class="price-tbc">Price to be confirmed</td></tr>`;
+    }
+    return usable
+      .sort((a,b) => (a.rate_periods?.date_from||"").localeCompare(b.rate_periods?.date_from||""))
+      .map(r => {
+        const period = r.rate_periods ? `${r.rate_periods.date_from} – ${r.rate_periods.date_to}` : "–";
+        const price = r.on_request ? '<span class="muted">Ved forespørgsel</span>' : fmtMoney(r.amount, hotel.currency);
+        return `<tr><td>${esc(period)}</td><td>${esc(r.occupancy)}</td><td>${esc(r.meal_plan||"")}</td><td>${price}</td></tr>`;
+      }).join("");
+  }
+
+  const roomSections = (roomTypes || []).map(rt => {
+    const roomRules = (rules || []).filter(ru => (ru.room_type_ids || []).includes(rt.id));
+    const extraBed = roomRules.filter(ru => ru.type === "extra_bed");
+    const otherNotes = roomRules.filter(ru => ru.type === "other" && ru.text);
+    return `
+      <div class="section-title">${esc(rt.name)}</div>
+      <table>
+        <thead><tr><th>Periode</th><th>Belægning</th><th>Forplejning</th><th>Pris</th></tr></thead>
+        <tbody>${roomPriceBlock(rt)}</tbody>
+      </table>
+      ${extraBed.length ? `<div class="muted">Ekstraseng: ${extraBed.map(r => fmtMoney(r.amount, hotel.currency) + "/nat").join(", ")}</div>` : ""}
+      ${otherNotes.map(n => `<div class="muted">${esc(n.text)}</div>`).join("")}
+    `;
+  }).join("");
+
+  const generalRules = (rules || []).filter(ru => !(ru.room_type_ids && ru.room_type_ids.length));
+  const promoBlock = generalRules.filter(r => r.label && r.label.toLowerCase().includes("promotion"))
+    .map(r => `<div class="note">${esc(r.text).replace(/\n/g,"<br>")}</div>`).join("");
+
+  const notesBlock = (notes || []).map(n => `
+    <div class="note ${n.visibility === 'internal' ? 'internal' : ''}">
+      <b>${esc(n.short_text)}</b> ${n.visibility === 'internal' ? '<span class="muted">(kun eget selskab)</span>' : '<span class="muted">(delt)</span>'}
+      ${n.long_text ? `<div>${esc(n.long_text)}</div>` : ""}
+    </div>
+  `).join("") || '<div class="muted">Ingen noter endnu.</div>';
+
+  content.innerHTML = `
+    <h2>${esc(hotel.name)}</h2>
+    <div class="muted">${esc(hotel.destinations?.name || "")}, ${esc(hotel.destinations?.countries?.name || "")}${hotel.area ? " · " + esc(hotel.area) : ""}</div>
+    ${hotel.assessment ? `<div class="note">${esc(hotel.assessment).replace(/\n/g,"<br>")}</div>` : ""}
+    ${roomSections}
+    ${promoBlock ? `<div class="section-title">Kampagner / tilbud</div>${promoBlock}` : ""}
+    <div class="section-title">Noter</div>
+    ${notesBlock}
+    <div style="margin-top:8px;">
+      <textarea id="newNoteText" rows="2" placeholder="Skriv en ny note..."></textarea>
+      <div style="margin-top:6px; display:flex; gap:8px; align-items:center;">
+        <label class="muted"><input type="checkbox" id="newNoteShared"> Del med alle selskaber</label>
+        <button id="addNoteBtn">Tilføj note</button>
+      </div>
+    </div>
+  `;
+
+  document.getElementById("addNoteBtn")?.addEventListener("click", async () => {
+    const text = document.getElementById("newNoteText").value.trim();
+    if (!text) return;
+    const shared = document.getElementById("newNoteShared").checked;
+    const orgId = myOrgIds[0];
+    if (!orgId) { alert("Din bruger er ikke knyttet til noget selskab endnu."); return; }
+    const { error } = await sb.from("hotel_notes").insert({
+      hotel_id: hotelId, kind: "tip", short_text: text.slice(0,60), long_text: text.length > 60 ? text : null,
+      visibility: shared ? "shared" : "internal", owner_org: orgId,
+    });
+    if (error) { alert("Fejl: " + error.message); return; }
+    openHotel(hotelId);
+  });
+}
+
+refreshAuthUI();
+</script>
+</body>
+</html>
