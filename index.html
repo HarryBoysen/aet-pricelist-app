@@ -324,10 +324,23 @@ async function openHotel(hotelId) {
   content.innerHTML = `
     <h2>${esc(hotel.name)}</h2>
     <div class="muted">${esc(hotel.destinations?.name || "")}, ${esc(hotel.destinations?.countries?.name || "")}${hotel.area ? " · " + esc(hotel.area) : ""}</div>
-    ${hotel.assessment ? `<div class="section-title">Vigtige noter (hotel)</div><div class="note">${hotel.assessment.split("\n\n").map(block => {
-        const lines = block.split("\n");
-        return "<b>" + esc(lines[0]) + "</b>" + (lines.length > 1 ? "<br>" + esc(lines.slice(1).join("\n")).replace(/\n/g,"<br>") : "");
-      }).join("<hr style='border:none;border-top:1px solid #eee;margin:8px 0;'>")}</div>` : ""}
+    ${(() => {
+        if (!hotel.assessment) return "";
+        // Once a block's info has been broken out properly per room type (Max occupancy,
+        // extra-bed age ranges), don't also show the same thing as raw text up here --
+        // only still-unstructured hotel-level notes are shown at the top.
+        const hasStructuredOccupancy = (roomTypes || []).some(rt => rt.max_persons != null || rt.max_adults != null || rt.notes);
+        const hasStructuredChildPolicy = (rules || []).some(ru => ru.type === "extra_bed" && (ru.age_from != null || ru.age_to != null));
+        const graduated = new Set();
+        if (hasStructuredOccupancy) graduated.add("Maximum Occupancy in Room");
+        if (hasStructuredChildPolicy) graduated.add("Child Policy");
+        const blocks = hotel.assessment.split("\n\n").filter(block => !graduated.has(block.split("\n")[0].trim()));
+        if (!blocks.length) return "";
+        return `<div class="section-title">Vigtige noter (hotel)</div><div class="note">${blocks.map(block => {
+          const lines = block.split("\n");
+          return "<b>" + esc(lines[0]) + "</b>" + (lines.length > 1 ? "<br>" + esc(lines.slice(1).join("\n")).replace(/\n/g,"<br>") : "");
+        }).join("<hr style='border:none;border-top:1px solid #eee;margin:8px 0;'>")}</div>`;
+      })()}
     ${roomSections}
     ${promoBlock ? `<div class="section-title">Kampagner / tilbud</div>${promoBlock}` : ""}
     <div class="section-title">Noter</div>
