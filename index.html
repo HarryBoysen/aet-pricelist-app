@@ -222,7 +222,7 @@ async function openHotel(hotelId) {
 
   const hotel = allHotels.find(h => h.id === hotelId);
   const [{ data: roomTypes }, { data: contracts }, { data: notes }] = await Promise.all([
-    sb.from("room_types").select("id,name,sort_order").eq("hotel_id", hotelId).order("sort_order"),
+    sb.from("room_types").select("id,name,sort_order,max_adults,max_children,max_persons,breakfast_for,extra_beds_max,notes").eq("hotel_id", hotelId).order("sort_order"),
     sb.from("contracts").select("id").eq("hotel_id", hotelId),
     sb.from("hotel_notes").select("id,kind,short_text,long_text,visibility,owner_org,archived_at").eq("hotel_id", hotelId).is("archived_at", null),
   ]);
@@ -231,7 +231,7 @@ async function openHotel(hotelId) {
 
   const [{ data: rates }, { data: rules }] = await Promise.all([
     roomTypeIds.length ? sb.from("rates").select("id,room_type_id,period_id,occupancy,pax,meal_plan,amount,on_request,rate_periods(date_from,date_to)").in("room_type_id", roomTypeIds) : Promise.resolve({data:[]}),
-    contractIds.length ? sb.from("rules").select("id,type,label,text,amount,amount_type,per,date_from,date_to,room_type_ids").in("contract_id", contractIds) : Promise.resolve({data:[]}),
+    contractIds.length ? sb.from("rules").select("id,type,label,text,amount,amount_type,per,date_from,date_to,age_from,age_to,room_type_ids").in("contract_id", contractIds) : Promise.resolve({data:[]}),
   ]);
 
   const today = todayISO();
@@ -273,17 +273,39 @@ async function openHotel(hotelId) {
       }).join("");
   }
 
+  function maxOccupancyLine(rt) {
+    if (rt.max_persons == null && rt.max_adults == null) {
+      return rt.notes ? `<div class="muted">Max occupancy: <i>ikke oplyst</i> — ${esc(rt.notes)}</div>` : "";
+    }
+    const parts = [];
+    if (rt.max_adults != null) {
+      let s = `${rt.max_adults} voksne`;
+      if (rt.max_children) s += ` eller ${Math.max((rt.max_adults||0)-1,0)} voksne + ${rt.max_children} barn`;
+      parts.push(s);
+    }
+    if (rt.breakfast_for != null) parts.push(`morgenmad til ${rt.breakfast_for}`);
+    parts.push(rt.extra_beds_max ? `${rt.extra_beds_max} ekstraseng${rt.extra_beds_max>1?"e":""} mulig` : "ingen ekstraseng");
+    return `<div style="font-size:13px;margin:2px 0 6px;"><b>Max occupancy:</b> ${esc(parts.join(" · "))}</div>${rt.notes ? `<div class="muted">${esc(rt.notes)}</div>` : ""}`;
+  }
+
+  function extraBedLine(r) {
+    let s = fmtMoney(r.amount, hotel.currency) + "/nat";
+    if (r.age_from != null || r.age_to != null) s += ` (barn ${r.age_from ?? "?"}–${r.age_to ?? "?"} år)`;
+    return s;
+  }
+
   const roomSections = (roomTypes || []).map(rt => {
     const roomRules = (rules || []).filter(ru => (ru.room_type_ids || []).includes(rt.id));
-    const extraBed = roomRules.filter(ru => ru.type === "extra_bed");
+    const extraBed = roomRules.filter(ru => ru.type === "extra_bed" && ru.amount != null);
     const otherNotes = roomRules.filter(ru => ru.type === "other" && ru.text);
     return `
       <div class="section-title">${esc(rt.name)}</div>
+      ${maxOccupancyLine(rt)}
       <table>
         <thead><tr><th>Periode</th><th>Belægning</th><th>Forplejning</th><th>Pris</th></tr></thead>
         <tbody>${roomPriceBlock(rt)}</tbody>
       </table>
-      ${extraBed.length ? `<div class="muted">Ekstraseng: ${extraBed.map(r => fmtMoney(r.amount, hotel.currency) + "/nat").join(", ")}</div>` : ""}
+      ${extraBed.length ? `<div class="muted">Ekstraseng: ${extraBed.map(extraBedLine).join(", ")}</div>` : ""}
       ${otherNotes.map(n => `<div class="muted">${esc(n.text)}</div>`).join("")}
     `;
   }).join("");
