@@ -273,25 +273,35 @@ async function openHotel(hotelId) {
       }).join("");
   }
 
-  function maxOccupancyLine(rt) {
-    if (rt.max_persons == null && rt.max_adults == null) {
-      return rt.notes ? `<div class="muted">Max occupancy: <i>ikke oplyst</i> — ${esc(rt.notes)}</div>` : "";
-    }
-    const parts = [];
-    if (rt.max_adults != null) {
-      let s = `${rt.max_adults} voksne`;
-      if (rt.max_children) s += ` eller ${Math.max((rt.max_adults||0)-1,0)} voksne + ${rt.max_children} barn`;
-      parts.push(s);
-    }
-    if (rt.breakfast_for != null) parts.push(`morgenmad til ${rt.breakfast_for}`);
-    parts.push(rt.extra_beds_max ? `${rt.extra_beds_max} ekstraseng${rt.extra_beds_max>1?"e":""} mulig` : "ingen ekstraseng");
-    return `<div style="font-size:13px;margin:2px 0 6px;"><b>Max occupancy:</b> ${esc(parts.join(" · "))}</div>${rt.notes ? `<div class="muted">${esc(rt.notes)}</div>` : ""}`;
-  }
-
   function extraBedLine(r) {
     let s = fmtMoney(r.amount, hotel.currency) + "/nat";
     if (r.age_from != null || r.age_to != null) s += ` (barn ${r.age_from ?? "?"}–${r.age_to ?? "?"} år)`;
     return s;
+  }
+
+  function topInfoBlock(rt, extraBed) {
+    // Max occupancy and extra bed belong together (as in Ricko's design, where they're
+    // adjacent columns in the rate table) -- shown as one block above the prices.
+    const lines = [];
+    if (rt.max_persons != null || rt.max_adults != null) {
+      const parts = [];
+      if (rt.max_adults != null) {
+        let s = `${rt.max_adults} voksne`;
+        if (rt.max_children) s += ` eller ${Math.max((rt.max_adults||0)-1,0)} voksne + ${rt.max_children} barn`;
+        parts.push(s);
+      }
+      if (rt.breakfast_for != null) parts.push(`morgenmad til ${rt.breakfast_for}`);
+      lines.push(`<b>Max occupancy:</b> ${esc(parts.join(" · "))}`);
+    } else if (rt.notes) {
+      lines.push(`Max occupancy: <i>ikke oplyst</i>`);
+    }
+    if (extraBed.length) {
+      lines.push(`<b>Ekstraseng:</b> ${esc(extraBed.map(extraBedLine).join(", "))}`);
+    } else if (rt.max_persons != null || rt.max_adults != null) {
+      lines.push(`<b>Ekstraseng:</b> ${rt.extra_beds_max ? esc(rt.extra_beds_max + " mulig") : "ingen"}`);
+    }
+    if (!lines.length) return "";
+    return `<div style="font-size:13px;margin:2px 0 6px;">${lines.join("<br>")}</div>${rt.notes ? `<div class="muted">${esc(rt.notes)}</div>` : ""}`;
   }
 
   const roomSections = (roomTypes || []).map(rt => {
@@ -300,12 +310,11 @@ async function openHotel(hotelId) {
     const otherNotes = roomRules.filter(ru => ru.type === "other" && ru.text);
     return `
       <div class="section-title">${esc(rt.name)}</div>
-      ${maxOccupancyLine(rt)}
+      ${topInfoBlock(rt, extraBed)}
       <table>
         <thead><tr><th>Periode</th><th>Belægning</th><th>Forplejning</th><th>Pris</th></tr></thead>
         <tbody>${roomPriceBlock(rt)}</tbody>
       </table>
-      ${extraBed.length ? `<div class="muted">Ekstraseng: ${extraBed.map(extraBedLine).join(", ")}</div>` : ""}
       ${otherNotes.map(n => `<div class="muted">${esc(n.text)}</div>`).join("")}
     `;
   }).join("");
