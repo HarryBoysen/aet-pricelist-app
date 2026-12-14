@@ -295,7 +295,10 @@ async function openHotel(hotelId) {
           return `<td>${v != null ? fmtMoney(v, hotel.currency) : "–"}</td>`;
         }).join("");
         const eb = extraBedForPeriod(extraBedRules, p);
-        const ebTxt = eb ? fmtMoney(eb.amount, hotel.currency) + (eb.age_from != null || eb.age_to != null ? ` (barn ${eb.age_from ?? "?"}–${eb.age_to ?? "?"} år)` : "") : "–";
+        // Note: age_from/age_to is deliberately not shown next to the price -- the extra-bed
+        // price is the same whether an adult or an eligible child uses it; the age range is
+        // a Child Policy eligibility fact, shown separately under Good to know.
+        const ebTxt = eb ? fmtMoney(eb.amount, hotel.currency) : "–";
         return `<tr><td>${esc(periodTxt)}</td>${priceCells}<td>${ebTxt}</td><td>${esc(String(maxCell))}</td></tr>`;
       }).join("");
     return `<table><thead>${head}</thead><tbody>${body}</tbody></table>`;
@@ -342,26 +345,7 @@ async function openHotel(hotelId) {
   content.innerHTML = `
     <h2>${esc(hotel.name)}</h2>
     <div class="muted">${esc(hotel.destinations?.name || "")}, ${esc(hotel.destinations?.countries?.name || "")}${hotel.area ? " · " + esc(hotel.area) : ""}</div>
-    ${(() => {
-        if (!hotel.assessment) return "";
-        // Once a block's info has been broken out properly per room type (Max occupancy,
-        // extra-bed age ranges), don't also show the same thing as raw text up here --
-        // only still-unstructured hotel-level notes are shown at the top.
-        const hasStructuredOccupancy = (roomTypes || []).some(rt => rt.max_persons != null || rt.max_adults != null || rt.notes);
-        const hasStructuredChildPolicy = (rules || []).some(ru => ru.type === "extra_bed" && (ru.age_from != null || ru.age_to != null));
-        const graduated = new Set();
-        if (hasStructuredOccupancy) graduated.add("Maximum Occupancy in Room");
-        if (hasStructuredChildPolicy) graduated.add("Child Policy");
-        const blocks = hotel.assessment.split("\n\n").filter(block => !graduated.has(block.split("\n")[0].trim()));
-        if (!blocks.length) return "";
-        return `<div class="section-title">Vigtige noter (hotel)</div><div class="note">${blocks.map(block => {
-          const lines = block.split("\n");
-          return "<b>" + esc(lines[0]) + "</b>" + (lines.length > 1 ? "<br>" + esc(lines.slice(1).join("\n")).replace(/\n/g,"<br>") : "");
-        }).join("<hr style='border:none;border-top:1px solid #eee;margin:8px 0;'>")}</div>`;
-      })()}
-    ${roomSections}
-    ${promoBlock ? `<div class="section-title">Kampagner / tilbud</div>${promoBlock}` : ""}
-    <div class="section-title">Noter</div>
+    <div class="section-title">Good to know</div>
     ${notesBlock}
     <div style="margin-top:8px;">
       <textarea id="newNoteText" rows="2" placeholder="Skriv en ny note..."></textarea>
@@ -369,6 +353,26 @@ async function openHotel(hotelId) {
         <label class="muted"><input type="checkbox" id="newNoteShared"> Del med alle selskaber</label>
         <button id="addNoteBtn">Tilføj note</button>
       </div>
+    </div>
+    ${(() => {
+        if (!hotel.assessment) return "";
+        // Once a block's info has been broken out properly (per room type, or moved into
+        // Good to know above), don't also show the same thing again as raw text here --
+        // only still-unstructured hotel-level notes fall back to showing here.
+        const hasStructuredOccupancy = (roomTypes || []).some(rt => rt.max_persons != null || rt.max_adults != null);
+        const hasStructuredChildPolicy = (notes || []).some(n => (n.short_text||"").toLowerCase().includes("child policy"));
+        const graduated = new Set();
+        if (hasStructuredOccupancy) graduated.add("Maximum Occupancy in Room");
+        if (hasStructuredChildPolicy) graduated.add("Child Policy");
+        const blocks = hotel.assessment.split("\n\n").filter(block => !graduated.has(block.split("\n")[0].trim()));
+        if (!blocks.length) return "";
+        return `<div class="section-title">Andre hotel-noter (ikke endnu struktureret)</div><div class="note">${blocks.map(block => {
+          const lines = block.split("\n");
+          return "<b>" + esc(lines[0]) + "</b>" + (lines.length > 1 ? "<br>" + esc(lines.slice(1).join("\n")).replace(/\n/g,"<br>") : "");
+        }).join("<hr style='border:none;border-top:1px solid #eee;margin:8px 0;'>")}</div>`;
+      })()}
+    ${roomSections}
+    ${promoBlock ? `<div class="section-title">Kampagner / tilbud</div>${promoBlock}` : ""}
     </div>
   `;
 
