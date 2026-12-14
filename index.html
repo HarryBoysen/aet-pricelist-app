@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="da">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -75,35 +75,35 @@
   <h1>AET Pricelist</h1>
   <div id="authBox">
     <input type="email" id="loginEmail" placeholder="email">
-    <input type="password" id="loginPassword" placeholder="adgangskode">
-    <button id="loginBtn">Log ind</button>
-    <button class="secondary" id="forgotBtn" type="button">Glemt adgangskode?</button>
+    <input type="password" id="loginPassword" placeholder="password">
+    <button id="loginBtn">Log in</button>
+    <button class="secondary" id="forgotBtn" type="button">Forgot password?</button>
     <span id="loginError"></span>
   </div>
   <div id="recoverBox" class="hidden">
-    <span class="muted">Vælg en ny adgangskode:</span>
-    <input type="password" id="newPassword" placeholder="ny adgangskode">
-    <button id="setNewPasswordBtn">Gem adgangskode</button>
+    <span class="muted">Choose a new password:</span>
+    <input type="password" id="newPassword" placeholder="new password">
+    <button id="setNewPasswordBtn">Save password</button>
     <span id="recoverError"></span>
   </div>
   <div id="userBox" class="hidden">
     <span class="muted" id="whoami"></span>
-    <button class="secondary" id="logoutBtn">Log ud</button>
+    <button class="secondary" id="logoutBtn">Log out</button>
   </div>
 </header>
 
 <main>
   <div id="hotelList">
     <div class="toolbar">
-      <input type="text" id="search" placeholder="Søg hotelnavn...">
-      <select id="countryFilter"><option value="">Alle lande</option></select>
+      <input type="text" id="search" placeholder="Search hotel name...">
+      <select id="countryFilter"><option value="">All countries</option></select>
     </div>
-    <div class="muted" id="listStatus">Log ind for at se hoteller.</div>
+    <div class="muted" id="listStatus">Log in to see hotels.</div>
     <div class="grid" id="grid"></div>
   </div>
 
   <div id="detail">
-    <button class="secondary back" id="backBtn">&larr; Tilbage til liste</button>
+    <button class="secondary back" id="backBtn">&larr; Back to list</button>
     <div id="detailContent"></div>
   </div>
 </main>
@@ -122,7 +122,7 @@ function esc(s) {
 }
 function fmtMoney(n, cur) {
   if (n == null) return "–";
-  return new Intl.NumberFormat("da-DK", {maximumFractionDigits:0}).format(n) + " " + (cur || "");
+  return new Intl.NumberFormat("en-US", {maximumFractionDigits:0}).format(n) + " " + (cur || "");
 }
 function todayISO() {
   return new Date().toISOString().slice(0,10);
@@ -136,12 +136,12 @@ async function refreshAuthUI() {
     document.getElementById("whoami").textContent = session.user.email;
     const { data: mems } = await sb.from("memberships").select("org_id").eq("user_id", session.user.id);
     myOrgIds = (mems || []).map(m => m.org_id);
-    document.getElementById("listStatus").textContent = "Indlæser hoteller...";
+    document.getElementById("listStatus").textContent = "Loading hotels...";
     await loadHotels();
   } else {
     document.getElementById("authBox").classList.remove("hidden");
     document.getElementById("userBox").classList.add("hidden");
-    document.getElementById("listStatus").textContent = "Log ind for at se hoteller.";
+    document.getElementById("listStatus").textContent = "Log in to see hotels.";
     document.getElementById("grid").innerHTML = "";
   }
 }
@@ -163,9 +163,9 @@ document.getElementById("logoutBtn").addEventListener("click", async () => {
 });
 document.getElementById("forgotBtn").addEventListener("click", async () => {
   const email = document.getElementById("loginEmail").value.trim();
-  if (!email) { document.getElementById("loginError").textContent = "Skriv din email ovenfor først."; return; }
+  if (!email) { document.getElementById("loginError").textContent = "Enter your email above first."; return; }
   const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: window.location.href });
-  document.getElementById("loginError").textContent = error ? error.message : "Mail sendt — tjek din indbakke.";
+  document.getElementById("loginError").textContent = error ? error.message : "Email sent — check your inbox.";
 });
 document.getElementById("setNewPasswordBtn").addEventListener("click", async () => {
   const password = document.getElementById("newPassword").value;
@@ -189,14 +189,14 @@ async function loadHotels() {
     .select("id,name,area,currency,stars_official,status,assessment,destinations(name,countries(name)),hotel_scores(source,score)")
     .order("name");
   if (error) {
-    document.getElementById("listStatus").textContent = "Fejl: " + error.message;
+    document.getElementById("listStatus").textContent = "Error: " + error.message;
     return;
   }
   allHotels = data || [];
-  document.getElementById("listStatus").textContent = allHotels.length + " hoteller";
+  document.getElementById("listStatus").textContent = allHotels.length + " hotels";
   const countries = [...new Set(allHotels.map(h => h.destinations?.countries?.name).filter(Boolean))].sort();
   const sel = document.getElementById("countryFilter");
-  sel.innerHTML = '<option value="">Alle lande</option>' + countries.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
+  sel.innerHTML = '<option value="">All countries</option>' + countries.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
   renderGrid();
 }
 
@@ -235,7 +235,7 @@ async function openHotel(hotelId) {
   const detail = document.getElementById("detail");
   detail.classList.add("open");
   const content = document.getElementById("detailContent");
-  content.innerHTML = "Indlæser...";
+  content.innerHTML = "Loading...";
 
   const hotel = allHotels.find(h => h.id === hotelId);
   const [{ data: roomTypes }, { data: contracts }, { data: notes }] = await Promise.all([
@@ -257,11 +257,11 @@ async function openHotel(hotelId) {
     (ratesByRoom[r.room_type_id] = ratesByRoom[r.room_type_id] || []).push(r);
   });
 
-  const OCC_LABELS_DA = { single: "1 person", double: "2 personer", triple: "3 personer", quad: "4 personer",
-    extra_bed_adult: "Ekstraseng (voksen)", extra_bed_child: "Ekstraseng (barn)", extra_person: "Ekstra person", per_unit: "Pr. værelse" };
+  const OCC_LABELS = { single: "1 person", double: "2 people", triple: "3 people", quad: "4 people",
+    extra_bed_adult: "Extra bed (adult)", extra_bed_child: "Extra bed (child)", extra_person: "Extra person", per_unit: "Per room" };
   function occupancyLabel(r) {
-    if (r.pax != null) return r.pax + " person" + (r.pax === 1 ? "" : "er");
-    return OCC_LABELS_DA[r.occupancy] || r.occupancy;
+    if (r.pax != null) return r.pax + " " + (r.pax === 1 ? "person" : "people");
+    return OCC_LABELS[r.occupancy] || r.occupancy;
   }
 
   function extraBedForPeriod(extraBedRules, period) {
@@ -283,7 +283,7 @@ async function openHotel(hotelId) {
     const priced = usable.filter(r => r.amount != null);
     const maxCell = rt.max_persons ?? rt.max_adults ?? "–";
     if (!rows.length || (!priced.length && !usable.some(r => r.on_request))) {
-      return `<table><thead><tr><th>Periode</th><th>Ekstraseng (voksen)</th><th>Max</th></tr></thead>
+      return `<table><thead><tr><th>Period</th><th>Extra bed (adult)</th><th>Max</th></tr></thead>
         <tbody><tr><td class="price-tbc">Price to be confirmed</td><td>${extraBedRules.length ? fmtMoney(extraBedRules[0].amount, hotel.currency) : "–"}</td><td>${esc(String(maxCell))}</td></tr></tbody></table>`;
     }
 
@@ -301,14 +301,14 @@ async function openHotel(hotelId) {
     periods.forEach(p => Object.keys(p.prices).forEach(l => labelSet.add(l)));
     const labels = [...labelSet].sort((a,b) => (parseInt(a)||0) - (parseInt(b)||0));
 
-    const head = `<tr><th>Periode</th>${labels.map(l => `<th>${esc(l)}</th>`).join("")}<th>Ekstraseng (voksen)</th><th>Max</th></tr>`;
+    const head = `<tr><th>Period</th>${labels.map(l => `<th>${esc(l)}</th>`).join("")}<th>Extra bed (adult)</th><th>Max</th></tr>`;
     const body = [...periods.values()]
       .sort((a,b) => a.from.localeCompare(b.from))
       .map(p => {
         const periodTxt = p.from ? `${p.from} – ${p.to}` : "–";
         const priceCells = labels.map(l => {
           const v = p.prices[l];
-          if (v === "_req") return `<td><span class="muted">Ved forespørgsel</span></td>`;
+          if (v === "_req") return `<td><span class="muted">On request</span></td>`;
           return `<td>${v != null ? fmtMoney(v, hotel.currency) : "–"}</td>`;
         }).join("");
         const eb = extraBedForPeriod(extraBedRules, p);
@@ -325,12 +325,12 @@ async function openHotel(hotelId) {
     // Supplementary context the bare Max-column number doesn't carry (composition, breakfast-for).
     const parts = [];
     if (rt.max_adults != null) {
-      let s = `${rt.max_adults} voksne`;
-      if (rt.max_children) s += ` eller ${Math.max((rt.max_adults||0)-1,0)} voksne + ${rt.max_children} barn`;
+      let s = `${rt.max_adults} adults`;
+      if (rt.max_children) s += ` or ${Math.max((rt.max_adults||0)-1,0)} adults + ${rt.max_children} child`;
       parts.push(s);
     }
-    if (rt.breakfast_for != null) parts.push(`morgenmad til ${rt.breakfast_for}`);
-    if (rt.max_persons == null && rt.max_adults == null) parts.push("max occupancy ikke oplyst");
+    if (rt.breakfast_for != null) parts.push(`breakfast for ${rt.breakfast_for}`);
+    if (rt.max_persons == null && rt.max_adults == null) parts.push("max occupancy not specified");
     const line = parts.length ? `<div class="muted">${esc(parts.join(" · "))}</div>` : "";
     const note = rt.notes ? `<div class="muted">${esc(rt.notes)}</div>` : "";
     return line + note;
@@ -358,7 +358,7 @@ async function openHotel(hotelId) {
   function childrenAndRoomsSection() {
     // child pricing -- genuine child-specific rules with an age range set: extra_bed (child
     // using an extra bed) and child_price (e.g. child sharing the room with no extra bed)
-    const CHILD_ROW_LABEL = { extra_bed: "Barn med ekstraseng", child_price: "Barn uden ekstraseng (deler værelse)" };
+    const CHILD_ROW_LABEL = { extra_bed: "Child with extra bed", child_price: "Child without extra bed (sharing room)" };
     const childRules = (rules || []).filter(ru => (ru.type === "extra_bed" || ru.type === "child_price") && (ru.age_from != null || ru.age_to != null));
     if (!childRules.length) return "";
     const childGroups = new Map();
@@ -371,12 +371,12 @@ async function openHotel(hotelId) {
       });
     });
     const childRows = [...childGroups.values()].map(g => `
-      <tr><td>${esc(CHILD_ROW_LABEL[g.ru.type] || "Barn")}</td><td>${g.ru.age_from ?? "?"}–${g.ru.age_to ?? "?"}</td><td>${fmtMoney(g.ru.amount, hotel.currency)}</td><td>nat</td><td class="muted">${esc(g.roomNames.join(", "))}</td></tr>
+      <tr><td>${esc(CHILD_ROW_LABEL[g.ru.type] || "Child")}</td><td>${g.ru.age_from ?? "?"}–${g.ru.age_to ?? "?"}</td><td>${fmtMoney(g.ru.amount, hotel.currency)}</td><td>night</td><td class="muted">${esc(g.roomNames.join(", "))}</td></tr>
     `).join("");
 
     return `
       <div class="section-title">Child Policy</div>
-      <table><thead><tr><th>Barn</th><th>Alder</th><th>Pris</th><th>Pr.</th><th>Gælder</th></tr></thead><tbody>${childRows}</tbody></table>
+      <table><thead><tr><th>Child</th><th>Age</th><th>Price</th><th>Per</th><th>Applies to</th></tr></thead><tbody>${childRows}</tbody></table>
     `;
   }
 
@@ -385,7 +385,7 @@ async function openHotel(hotelId) {
   // cancellation, deposit, etc. Sourced from general rules (no room_type_ids), excluding promotions
   // (shown separately above) and anything with no actual detail text.
   function rulesSection() {
-    const RULE_TYPE_LABEL = { min_stay: "Minimum ophold", no_checkout: "Intet check-out", compulsory_meal: "Obligatorisk måltid", surcharge: "Tillæg", cancellation: "Afbestilling", deposit: "Depositum" };
+    const RULE_TYPE_LABEL = { min_stay: "Minimum stay", no_checkout: "No check-out", compulsory_meal: "Compulsory meal", surcharge: "Surcharge", cancellation: "Cancellation", deposit: "Deposit" };
     const ruleRows = generalRules
       .filter(r => !(r.label && r.label.toLowerCase().includes("promotion")))
       .filter(r => r.text && r.text.trim())
@@ -394,7 +394,7 @@ async function openHotel(hotelId) {
     if (!ruleRows) return "";
     return `
       <div class="section-title">Rules</div>
-      <table><thead><tr><th>Regel</th><th>Detaljer</th></tr></thead><tbody>${ruleRows}</tbody></table>
+      <table><thead><tr><th>Rule</th><th>Details</th></tr></thead><tbody>${ruleRows}</tbody></table>
     `;
   }
 
@@ -405,11 +405,11 @@ async function openHotel(hotelId) {
       <div class="gtk-body">
         <div class="gtk-title">${esc(n.short_text)}</div>
         ${n.long_text ? `<div class="gtk-desc">${esc(n.long_text)}</div>` : ""}
-        <div class="gtk-meta">${n.room_type_id ? esc((roomTypes || []).find(rt => rt.id === n.room_type_id)?.name || "Specifikt værelse") : "Hele hotellet"}</div>
+        <div class="gtk-meta">${n.room_type_id ? esc((roomTypes || []).find(rt => rt.id === n.room_type_id)?.name || "Specific room") : "Whole hotel"}</div>
       </div>
-      <div class="gtk-badge ${n.visibility === 'internal' ? 'internal' : 'shared'}">${n.visibility === 'internal' ? 'Kun eget selskab' : 'Delt'}</div>
+      <div class="gtk-badge ${n.visibility === 'internal' ? 'internal' : 'shared'}">${n.visibility === 'internal' ? 'Internal only' : 'Shared'}</div>
     </div>
-  `).join("") || '<div class="muted">Ingen noter endnu.</div>';
+  `).join("") || '<div class="muted">No notes yet.</div>';
 
   content.innerHTML = `
     <h2>${esc(hotel.name)}</h2>
@@ -417,10 +417,10 @@ async function openHotel(hotelId) {
     <div class="section-title">Good to know</div>
     ${notesBlock}
     <div style="margin-top:8px;">
-      <textarea id="newNoteText" rows="2" placeholder="Skriv en ny note..."></textarea>
+      <textarea id="newNoteText" rows="2" placeholder="Write a new note..."></textarea>
       <div style="margin-top:6px; display:flex; gap:8px; align-items:center;">
-        <label class="muted"><input type="checkbox" id="newNoteShared"> Del med alle selskaber</label>
-        <button id="addNoteBtn">Tilføj note</button>
+        <label class="muted"><input type="checkbox" id="newNoteShared"> Share with all partners</label>
+        <button id="addNoteBtn">Add note</button>
       </div>
     </div>
     ${(() => {
@@ -435,13 +435,13 @@ async function openHotel(hotelId) {
         if (hasStructuredChildPolicy) graduated.add("Child Policy");
         const blocks = hotel.assessment.split("\n\n").filter(block => !graduated.has(block.split("\n")[0].trim()));
         if (!blocks.length) return "";
-        return `<div class="section-title">Andre hotel-noter (ikke endnu struktureret)</div><div class="note">${blocks.map(block => {
+        return `<div class="section-title">Other hotel notes (not yet structured)</div><div class="note">${blocks.map(block => {
           const lines = block.split("\n");
           return "<b>" + esc(lines[0]) + "</b>" + (lines.length > 1 ? "<br>" + esc(lines.slice(1).join("\n")).replace(/\n/g,"<br>") : "");
         }).join("<hr style='border:none;border-top:1px solid #eee;margin:8px 0;'>")}</div>`;
       })()}
     ${roomSections}
-    ${promoBlock ? `<div class="section-title">Kampagner / tilbud</div>${promoBlock}` : ""}
+    ${promoBlock ? `<div class="section-title">Promotions / offers</div>${promoBlock}` : ""}
     ${childrenAndRoomsSection()}
     ${rulesSection()}
   `;
@@ -451,12 +451,12 @@ async function openHotel(hotelId) {
     if (!text) return;
     const shared = document.getElementById("newNoteShared").checked;
     const orgId = myOrgIds[0];
-    if (!orgId) { alert("Din bruger er ikke knyttet til noget selskab endnu."); return; }
+    if (!orgId) { alert("Your user isn't linked to any company yet."); return; }
     const { error } = await sb.from("hotel_notes").insert({
       hotel_id: hotelId, kind: "tip", short_text: text.slice(0,60), long_text: text.length > 60 ? text : null,
       visibility: shared ? "shared" : "internal", owner_org: orgId,
     });
-    if (error) { alert("Fejl: " + error.message); return; }
+    if (error) { alert("Error: " + error.message); return; }
     openHotel(hotelId);
   });
 }
