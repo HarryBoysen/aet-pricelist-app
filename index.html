@@ -50,6 +50,23 @@
   textarea { width:100%; font-family: inherit; font-size: 13px; padding: 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--ink); }
   .hidden { display:none !important; }
   #loginError { color: var(--danger); font-size: 13px; }
+
+  /* Good to know -- styled like Ricko's design: icon badge, title, description, meta line, visibility pill */
+  .gtk-card { display:flex; gap:10px; align-items:flex-start; padding:10px 12px; border-radius:9px; margin-bottom:8px; background: var(--bg); border:1px solid var(--border); }
+  .gtk-icon { flex:none; width:20px; height:20px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:700; color:#fff; margin-top:1px; }
+  .gtk-icon.warning { background:#d97706; }
+  .gtk-icon.tip { background:#2563eb; }
+  .gtk-body { flex:1; min-width:0; }
+  .gtk-title { font-weight:600; font-size:13.5px; }
+  .gtk-desc { font-size:13px; color: var(--ink-faint); margin-top:3px; }
+  .gtk-meta { font-size:11px; color: var(--ink-faint); margin-top:5px; }
+  .gtk-badge { flex:none; font-size:11px; font-weight:600; padding:3px 9px; border-radius:999px; white-space:nowrap; }
+  .gtk-badge.shared { background:#dcfce7; color:#166534; }
+  .gtk-badge.internal { background:#dbeafe; color:#1e40af; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .gtk-badge.shared { background:#14432a; color:#86efac; }
+    :root:not([data-theme="light"]) .gtk-badge.internal { background:#1e3a5c; color:#93c5fd; }
+  }
 </style>
 </head>
 <body>
@@ -335,10 +352,67 @@ async function openHotel(hotelId) {
   const promoBlock = generalRules.filter(r => r.label && r.label.toLowerCase().includes("promotion"))
     .map(r => `<div class="note">${esc(r.text).replace(/\n/g,"<br>")}</div>`).join("");
 
+  // "Children and rooms" -- a consolidated summary at the bottom (as in Ricko's design),
+  // separate from the per-room Max/Ekstraseng columns in the Rates tables above.
+  function childrenAndRoomsSection() {
+    const known = (roomTypes || []).filter(rt => rt.max_persons != null || rt.max_adults != null);
+    const unknown = (roomTypes || []).filter(rt => rt.max_persons == null && rt.max_adults == null);
+    if (!known.length && !(rules||[]).some(ru => ru.type === "extra_bed" && (ru.age_from != null || ru.age_to != null))) return "";
+
+    const groups = new Map(); // key -> {rt names, max_adults, max_children, breakfast_for, max_persons}
+    known.forEach(rt => {
+      const key = [rt.max_persons, rt.max_adults, rt.max_children, rt.breakfast_for].join("|");
+      if (!groups.has(key)) groups.set(key, { names: [], rt });
+      groups.get(key).names.push(rt.name);
+    });
+    const roomRows = [...groups.values()].map(g => {
+      const parts = [];
+      if (g.rt.max_adults != null) {
+        let s = `${g.rt.max_adults} voksne`;
+        if (g.rt.max_children) s += `, eller ${Math.max((g.rt.max_adults||0)-1,0)} voksne + ${g.rt.max_children} barn`;
+        parts.push(s);
+      }
+      return `<tr><td>${esc(g.names.join(", "))}</td><td>${esc(parts.join(" "))}</td><td>${g.rt.breakfast_for ?? "–"}</td></tr>`;
+    }).join("") + unknown.map(rt => `<tr><td>${esc(rt.name)}</td><td class="muted">Ikke oplyst</td><td>–</td></tr>`).join("");
+
+    // child pricing -- genuine child-specific extra-bed rules (age range set), grouped by age+price
+    const childRules = (rules || []).filter(ru => ru.type === "extra_bed" && (ru.age_from != null || ru.age_to != null));
+    const childGroups = new Map();
+    childRules.forEach(ru => {
+      const key = [ru.age_from, ru.age_to, ru.amount].join("|");
+      if (!childGroups.has(key)) childGroups.set(key, { ru, roomNames: [] });
+      (ru.room_type_ids || []).forEach(rid => {
+        const rt = (roomTypes || []).find(r => r.id === rid);
+        if (rt) childGroups.get(key).roomNames.push(rt.name);
+      });
+    });
+    const childRows = [...childGroups.values()].map(g => `
+      <tr><td>Barn med ekstraseng</td><td>${g.ru.age_from ?? "?"}–${g.ru.age_to ?? "?"}</td><td>${fmtMoney(g.ru.amount, hotel.currency)}</td><td>nat</td><td class="muted">${esc(g.roomNames.join(", "))}</td></tr>
+    `).join("");
+
+    return `
+      <div class="section-title">Children and rooms</div>
+      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:14px;">
+        <div>
+          <table><thead><tr><th>Værelse</th><th>Max occupancy</th><th>Morgenmad til</th></tr></thead><tbody>${roomRows || '<tr><td colspan="3" class="muted">–</td></tr>'}</tbody></table>
+        </div>
+        <div>
+          ${childRows ? `<table><thead><tr><th>Barn</th><th>Alder</th><th>Pris</th><th>Pr.</th><th>Gælder</th></tr></thead><tbody>${childRows}</tbody></table>` : '<div class="muted">Ingen separat børnepris registreret.</div>'}
+        </div>
+      </div>
+    `;
+  }
+
+  const KIND_ICON = { warning: "!", tip: "i" };
   const notesBlock = (notes || []).map(n => `
-    <div class="note ${n.visibility === 'internal' ? 'internal' : ''}">
-      <b>${esc(n.short_text)}</b> ${n.visibility === 'internal' ? '<span class="muted">(kun eget selskab)</span>' : '<span class="muted">(delt)</span>'}
-      ${n.long_text ? `<div>${esc(n.long_text)}</div>` : ""}
+    <div class="gtk-card">
+      <div class="gtk-icon ${esc(n.kind || 'tip')}">${KIND_ICON[n.kind] || "i"}</div>
+      <div class="gtk-body">
+        <div class="gtk-title">${esc(n.short_text)}</div>
+        ${n.long_text ? `<div class="gtk-desc">${esc(n.long_text)}</div>` : ""}
+        <div class="gtk-meta">Hele hotellet</div>
+      </div>
+      <div class="gtk-badge ${n.visibility === 'internal' ? 'internal' : 'shared'}">${n.visibility === 'internal' ? 'Kun eget selskab' : 'Delt'}</div>
     </div>
   `).join("") || '<div class="muted">Ingen noter endnu.</div>';
 
@@ -360,7 +434,7 @@ async function openHotel(hotelId) {
         // Good to know above), don't also show the same thing again as raw text here --
         // only still-unstructured hotel-level notes fall back to showing here.
         const hasStructuredOccupancy = (roomTypes || []).some(rt => rt.max_persons != null || rt.max_adults != null);
-        const hasStructuredChildPolicy = (notes || []).some(n => (n.short_text||"").toLowerCase().includes("child policy"));
+        const hasStructuredChildPolicy = (rules || []).some(ru => ru.type === "extra_bed" && (ru.age_from != null || ru.age_to != null));
         const graduated = new Set();
         if (hasStructuredOccupancy) graduated.add("Maximum Occupancy in Room");
         if (hasStructuredChildPolicy) graduated.add("Child Policy");
@@ -373,7 +447,7 @@ async function openHotel(hotelId) {
       })()}
     ${roomSections}
     ${promoBlock ? `<div class="section-title">Kampagner / tilbud</div>${promoBlock}` : ""}
-    </div>
+    ${childrenAndRoomsSection()}
   `;
 
   document.getElementById("addNoteBtn")?.addEventListener("click", async () => {
