@@ -241,7 +241,7 @@ async function openHotel(hotelId) {
   const [{ data: roomTypes }, { data: contracts }, { data: notes }] = await Promise.all([
     sb.from("room_types").select("id,name,sort_order,max_adults,max_children,max_persons,breakfast_for,extra_beds_max,notes").eq("hotel_id", hotelId).order("sort_order"),
     sb.from("contracts").select("id").eq("hotel_id", hotelId),
-    sb.from("hotel_notes").select("id,kind,short_text,long_text,visibility,owner_org,archived_at").eq("hotel_id", hotelId).is("archived_at", null),
+    sb.from("hotel_notes").select("id,kind,short_text,long_text,visibility,owner_org,room_type_id,archived_at").eq("hotel_id", hotelId).is("archived_at", null),
   ]);
   const contractIds = (contracts || []).map(c => c.id);
   const roomTypeIds = (roomTypes || []).map(r => r.id);
@@ -339,7 +339,7 @@ async function openHotel(hotelId) {
   const roomSections = (roomTypes || []).map(rt => {
     const roomRules = (rules || []).filter(ru => (ru.room_type_ids || []).includes(rt.id));
     const extraBed = roomRules.filter(ru => ru.type === "extra_bed" && ru.amount != null);
-    const otherNotes = roomRules.filter(ru => ru.type === "other" && ru.text);
+    const otherNotes = roomRules.filter(ru => ru.type === "other" && ru.text && ru.text.trim());
     return `
       <div class="section-title">${esc(rt.name)}</div>
       ${occupancyDetailLine(rt)}
@@ -352,34 +352,18 @@ async function openHotel(hotelId) {
   const promoBlock = generalRules.filter(r => r.label && r.label.toLowerCase().includes("promotion"))
     .map(r => `<div class="note">${esc(r.text).replace(/\n/g,"<br>")}</div>`).join("");
 
-  // "Children and rooms" -- a consolidated summary at the bottom (as in Ricko's design),
-  // separate from the per-room Max/Ekstraseng columns in the Rates tables above.
+  // "Child Policy" -- a consolidated summary at the bottom (as in Ricko's design).
+  // Room-level max occupancy is already shown under each room type above (occupancyDetailLine +
+  // the Rates table's Max column), so this section only covers genuine child-specific pricing.
   function childrenAndRoomsSection() {
-    const known = (roomTypes || []).filter(rt => rt.max_persons != null || rt.max_adults != null);
-    const unknown = (roomTypes || []).filter(rt => rt.max_persons == null && rt.max_adults == null);
-    if (!known.length && !(rules||[]).some(ru => ru.type === "extra_bed" && (ru.age_from != null || ru.age_to != null))) return "";
-
-    const groups = new Map(); // key -> {rt names, max_adults, max_children, breakfast_for, max_persons}
-    known.forEach(rt => {
-      const key = [rt.max_persons, rt.max_adults, rt.max_children, rt.breakfast_for].join("|");
-      if (!groups.has(key)) groups.set(key, { names: [], rt });
-      groups.get(key).names.push(rt.name);
-    });
-    const roomRows = [...groups.values()].map(g => {
-      const parts = [];
-      if (g.rt.max_adults != null) {
-        let s = `${g.rt.max_adults} voksne`;
-        if (g.rt.max_children) s += `, eller ${Math.max((g.rt.max_adults||0)-1,0)} voksne + ${g.rt.max_children} barn`;
-        parts.push(s);
-      }
-      return `<tr><td>${esc(g.names.join(", "))}</td><td>${esc(parts.join(" "))}</td><td>${g.rt.breakfast_for ?? "–"}</td></tr>`;
-    }).join("") + unknown.map(rt => `<tr><td>${esc(rt.name)}</td><td class="muted">Ikke oplyst</td><td>–</td></tr>`).join("");
-
-    // child pricing -- genuine child-specific extra-bed rules (age range set), grouped by age+price
-    const childRules = (rules || []).filter(ru => ru.type === "extra_bed" && (ru.age_from != null || ru.age_to != null));
+    // child pricing -- genuine child-specific rules with an age range set: extra_bed (child
+    // using an extra bed) and child_price (e.g. child sharing the room with no extra bed)
+    const CHILD_ROW_LABEL = { extra_bed: "Barn med ekstraseng", child_price: "Barn uden ekstraseng (deler værelse)" };
+    const childRules = (rules || []).filter(ru => (ru.type === "extra_bed" || ru.type === "child_price") && (ru.age_from != null || ru.age_to != null));
+    if (!childRules.length) return "";
     const childGroups = new Map();
     childRules.forEach(ru => {
-      const key = [ru.age_from, ru.age_to, ru.amount].join("|");
+      const key = [ru.type, ru.age_from, ru.age_to, ru.amount].join("|");
       if (!childGroups.has(key)) childGroups.set(key, { ru, roomNames: [] });
       (ru.room_type_ids || []).forEach(rid => {
         const rt = (roomTypes || []).find(r => r.id === rid);
@@ -387,19 +371,30 @@ async function openHotel(hotelId) {
       });
     });
     const childRows = [...childGroups.values()].map(g => `
-      <tr><td>Barn med ekstraseng</td><td>${g.ru.age_from ?? "?"}–${g.ru.age_to ?? "?"}</td><td>${fmtMoney(g.ru.amount, hotel.currency)}</td><td>nat</td><td class="muted">${esc(g.roomNames.join(", "))}</td></tr>
+      <tr><td>${esc(CHILD_ROW_LABEL[g.ru.type] || "Barn")}</td><td>${g.ru.age_from ?? "?"}–${g.ru.age_to ?? "?"}</td><td>${fmtMoney(g.ru.amount, hotel.currency)}</td><td>nat</td><td class="muted">${esc(g.roomNames.join(", "))}</td></tr>
     `).join("");
 
     return `
-      <div class="section-title">Children and rooms</div>
-      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:14px;">
-        <div>
-          <table><thead><tr><th>Værelse</th><th>Max occupancy</th><th>Morgenmad til</th></tr></thead><tbody>${roomRows || '<tr><td colspan="3" class="muted">–</td></tr>'}</tbody></table>
-        </div>
-        <div>
-          ${childRows ? `<table><thead><tr><th>Barn</th><th>Alder</th><th>Pris</th><th>Pr.</th><th>Gælder</th></tr></thead><tbody>${childRows}</tbody></table>` : '<div class="muted">Ingen separat børnepris registreret.</div>'}
-        </div>
-      </div>
+      <div class="section-title">Child Policy</div>
+      <table><thead><tr><th>Barn</th><th>Alder</th><th>Pris</th><th>Pr.</th><th>Gælder</th></tr></thead><tbody>${childRows}</tbody></table>
+    `;
+  }
+
+  // "Rules" -- a bottom section (as in Ricko's design) for hotel-wide policy rules that aren't
+  // tied to a specific room: minimum stay, no check-out, compulsory meal, early/late check-in-out,
+  // cancellation, deposit, etc. Sourced from general rules (no room_type_ids), excluding promotions
+  // (shown separately above) and anything with no actual detail text.
+  function rulesSection() {
+    const RULE_TYPE_LABEL = { min_stay: "Minimum ophold", no_checkout: "Intet check-out", compulsory_meal: "Obligatorisk måltid", surcharge: "Tillæg", cancellation: "Afbestilling", deposit: "Depositum" };
+    const ruleRows = generalRules
+      .filter(r => !(r.label && r.label.toLowerCase().includes("promotion")))
+      .filter(r => r.text && r.text.trim())
+      .map(r => `<tr><td>${esc(r.type === "other" && r.label ? r.label : (RULE_TYPE_LABEL[r.type] || r.label || r.type))}</td><td>${esc(r.text).replace(/\n/g,"<br>")}</td></tr>`)
+      .join("");
+    if (!ruleRows) return "";
+    return `
+      <div class="section-title">Rules</div>
+      <table><thead><tr><th>Regel</th><th>Detaljer</th></tr></thead><tbody>${ruleRows}</tbody></table>
     `;
   }
 
@@ -410,7 +405,7 @@ async function openHotel(hotelId) {
       <div class="gtk-body">
         <div class="gtk-title">${esc(n.short_text)}</div>
         ${n.long_text ? `<div class="gtk-desc">${esc(n.long_text)}</div>` : ""}
-        <div class="gtk-meta">Hele hotellet</div>
+        <div class="gtk-meta">${n.room_type_id ? esc((roomTypes || []).find(rt => rt.id === n.room_type_id)?.name || "Specifikt værelse") : "Hele hotellet"}</div>
       </div>
       <div class="gtk-badge ${n.visibility === 'internal' ? 'internal' : 'shared'}">${n.visibility === 'internal' ? 'Kun eget selskab' : 'Delt'}</div>
     </div>
@@ -448,6 +443,7 @@ async function openHotel(hotelId) {
     ${roomSections}
     ${promoBlock ? `<div class="section-title">Kampagner / tilbud</div>${promoBlock}` : ""}
     ${childrenAndRoomsSection()}
+    ${rulesSection()}
   `;
 
   document.getElementById("addNoteBtn")?.addEventListener("click", async () => {
