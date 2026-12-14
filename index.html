@@ -247,61 +247,73 @@ async function openHotel(hotelId) {
     return OCC_LABELS_DA[r.occupancy] || r.occupancy;
   }
 
-  function roomPriceBlock(rt) {
+  function extraBedForPeriod(extraBedRules, period) {
+    if (!extraBedRules.length) return null;
+    if (!period) return extraBedRules[0];
+    const match = extraBedRules.find(r =>
+      (!r.date_from || !period.date_to || r.date_from <= period.date_to) &&
+      (!r.date_to || !period.date_from || r.date_to >= period.date_from));
+    return match || extraBedRules[0];
+  }
+
+  // Builds a Ricko-style table: one row per period, price tiers as side-by-side columns
+  // (normally Single/Double -- but widened automatically for family rooms that genuinely
+  // have 3+ occupancy tiers, e.g. 4/5/6 personer, instead of mislabeling a 3rd price).
+  function roomRatesTable(rt, extraBedRules) {
     const rows = ratesByRoom[rt.id] || [];
     const current = rows.filter(r => !r.rate_periods || r.rate_periods.date_to >= today);
     const usable = current.length ? current : rows;
     const priced = usable.filter(r => r.amount != null);
+    const maxCell = rt.max_persons ?? rt.max_adults ?? "–";
     if (!rows.length || (!priced.length && !usable.some(r => r.on_request))) {
-      return `<tr><td colspan="4" class="price-tbc">Price to be confirmed</td></tr>`;
+      return `<table><thead><tr><th>Periode</th><th>Ekstraseng (voksen)</th><th>Max</th></tr></thead>
+        <tbody><tr><td class="price-tbc">Price to be confirmed</td><td>${extraBedRules.length ? fmtMoney(extraBedRules[0].amount, hotel.currency) : "–"}</td><td>${esc(String(maxCell))}</td></tr></tbody></table>`;
     }
-    // Collapse rows that are identical in everything a guest would see (same period, same
-    // occupancy label, same price) -- e.g. a room priced the same for "single" and "double".
-    const seen = new Set();
-    const deduped = usable.filter(r => {
-      const key = [r.period_id, occupancyLabel(r), r.meal_plan, r.amount, r.on_request].join("|");
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
+
+    // group by period
+    const periods = new Map(); // period_id -> {from,to,prices:{label:amount|'_req'}}
+    usable.forEach(r => {
+      const pid = r.period_id;
+      if (!periods.has(pid)) periods.set(pid, { from: r.rate_periods?.date_from || "", to: r.rate_periods?.date_to || "", prices: {} });
+      const label = occupancyLabel(r);
+      periods.get(pid).prices[label] = r.on_request ? "_req" : r.amount;
     });
-    return deduped
-      .sort((a,b) => (a.rate_periods?.date_from||"").localeCompare(b.rate_periods?.date_from||"") || (a.pax||0)-(b.pax||0))
-      .map(r => {
-        const period = r.rate_periods ? `${r.rate_periods.date_from} – ${r.rate_periods.date_to}` : "–";
-        const price = r.on_request ? '<span class="muted">Ved forespørgsel</span>' : fmtMoney(r.amount, hotel.currency);
-        return `<tr><td>${esc(period)}</td><td>${esc(occupancyLabel(r))}</td><td>${esc(r.meal_plan||"")}</td><td>${price}</td></tr>`;
+
+    // column order: by the leading number in the label ("1 person" < "2 personer" < ...)
+    const labelSet = new Set();
+    periods.forEach(p => Object.keys(p.prices).forEach(l => labelSet.add(l)));
+    const labels = [...labelSet].sort((a,b) => (parseInt(a)||0) - (parseInt(b)||0));
+
+    const head = `<tr><th>Periode</th>${labels.map(l => `<th>${esc(l)}</th>`).join("")}<th>Ekstraseng (voksen)</th><th>Max</th></tr>`;
+    const body = [...periods.values()]
+      .sort((a,b) => a.from.localeCompare(b.from))
+      .map(p => {
+        const periodTxt = p.from ? `${p.from} – ${p.to}` : "–";
+        const priceCells = labels.map(l => {
+          const v = p.prices[l];
+          if (v === "_req") return `<td><span class="muted">Ved forespørgsel</span></td>`;
+          return `<td>${v != null ? fmtMoney(v, hotel.currency) : "–"}</td>`;
+        }).join("");
+        const eb = extraBedForPeriod(extraBedRules, p);
+        const ebTxt = eb ? fmtMoney(eb.amount, hotel.currency) + (eb.age_from != null || eb.age_to != null ? ` (barn ${eb.age_from ?? "?"}–${eb.age_to ?? "?"} år)` : "") : "–";
+        return `<tr><td>${esc(periodTxt)}</td>${priceCells}<td>${ebTxt}</td><td>${esc(String(maxCell))}</td></tr>`;
       }).join("");
+    return `<table><thead>${head}</thead><tbody>${body}</tbody></table>`;
   }
 
-  function extraBedLine(r) {
-    let s = fmtMoney(r.amount, hotel.currency) + "/nat";
-    if (r.age_from != null || r.age_to != null) s += ` (barn ${r.age_from ?? "?"}–${r.age_to ?? "?"} år)`;
-    return s;
-  }
-
-  function topInfoBlock(rt, extraBed) {
-    // Max occupancy and extra bed belong together (as in Ricko's design, where they're
-    // adjacent columns in the rate table) -- shown as one block above the prices.
-    const lines = [];
-    if (rt.max_persons != null || rt.max_adults != null) {
-      const parts = [];
-      if (rt.max_adults != null) {
-        let s = `${rt.max_adults} voksne`;
-        if (rt.max_children) s += ` eller ${Math.max((rt.max_adults||0)-1,0)} voksne + ${rt.max_children} barn`;
-        parts.push(s);
-      }
-      if (rt.breakfast_for != null) parts.push(`morgenmad til ${rt.breakfast_for}`);
-      lines.push(`<b>Max occupancy:</b> ${esc(parts.join(" · "))}`);
-    } else if (rt.notes) {
-      lines.push(`Max occupancy: <i>ikke oplyst</i>`);
+  function occupancyDetailLine(rt) {
+    // Supplementary context the bare Max-column number doesn't carry (composition, breakfast-for).
+    const parts = [];
+    if (rt.max_adults != null) {
+      let s = `${rt.max_adults} voksne`;
+      if (rt.max_children) s += ` eller ${Math.max((rt.max_adults||0)-1,0)} voksne + ${rt.max_children} barn`;
+      parts.push(s);
     }
-    if (extraBed.length) {
-      lines.push(`<b>Ekstraseng:</b> ${esc(extraBed.map(extraBedLine).join(", "))}`);
-    } else if (rt.max_persons != null || rt.max_adults != null) {
-      lines.push(`<b>Ekstraseng:</b> ${rt.extra_beds_max ? esc(rt.extra_beds_max + " mulig") : "ingen"}`);
-    }
-    if (!lines.length) return "";
-    return `<div style="font-size:13px;margin:2px 0 6px;">${lines.join("<br>")}</div>${rt.notes ? `<div class="muted">${esc(rt.notes)}</div>` : ""}`;
+    if (rt.breakfast_for != null) parts.push(`morgenmad til ${rt.breakfast_for}`);
+    if (rt.max_persons == null && rt.max_adults == null) parts.push("max occupancy ikke oplyst");
+    const line = parts.length ? `<div class="muted">${esc(parts.join(" · "))}</div>` : "";
+    const note = rt.notes ? `<div class="muted">${esc(rt.notes)}</div>` : "";
+    return line + note;
   }
 
   const roomSections = (roomTypes || []).map(rt => {
@@ -310,11 +322,8 @@ async function openHotel(hotelId) {
     const otherNotes = roomRules.filter(ru => ru.type === "other" && ru.text);
     return `
       <div class="section-title">${esc(rt.name)}</div>
-      ${topInfoBlock(rt, extraBed)}
-      <table>
-        <thead><tr><th>Periode</th><th>Belægning</th><th>Forplejning</th><th>Pris</th></tr></thead>
-        <tbody>${roomPriceBlock(rt)}</tbody>
-      </table>
+      ${occupancyDetailLine(rt)}
+      ${roomRatesTable(rt, extraBed)}
       ${otherNotes.map(n => `<div class="muted">${esc(n.text)}</div>`).join("")}
     `;
   }).join("");
