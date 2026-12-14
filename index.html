@@ -371,7 +371,7 @@ async function openHotel(hotelId) {
       });
     });
     const childRows = [...childGroups.values()].map(g => `
-      <tr><td>${esc(CHILD_ROW_LABEL[g.ru.type] || "Child")}</td><td>${g.ru.age_from ?? "?"}–${g.ru.age_to ?? "?"}</td><td>${fmtMoney(g.ru.amount, hotel.currency)}</td><td>night</td><td class="muted">${esc(g.roomNames.join(", "))}</td></tr>
+      <tr><td>${esc(CHILD_ROW_LABEL[g.ru.type] || "Child")}</td><td>${g.ru.age_from ?? "?"}–${g.ru.age_to ?? "?"}</td><td>${fmtMoney(g.ru.amount, hotel.currency)}</td><td>night</td><td class="muted">${g.roomNames.length ? esc(g.roomNames.join(", ")) : "All rooms"}</td></tr>
     `).join("");
 
     return `
