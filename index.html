@@ -437,6 +437,12 @@ async function openHotel(hotelId) {
 
   const generalRules = (rules || []).filter(ru => !(ru.room_type_ids && ru.room_type_ids.length));
 
+  // These rule types read better as Good-to-know cards than as a dense Rules table (operational
+  // facts a reservations person needs at a glance, not fine-print) -- shown in Good to know,
+  // excluded from the Rules tab below. Sourced live from the `rules` table (no data migration
+  // needed per hotel), so this applies automatically as new hotels are loaded.
+  const GTK_PROMOTE_TYPES = ["min_stay", "no_checkout", "compulsory_meal", "surcharge"];
+
   // "Offers" -- one card per structured offer (as in Ricko's design). An offer is a general rule
   // whose label is prefixed "Offer: "; the body text uses a small line-prefix convention so the
   // card can show detail bullets, validity windows and combinability tags separately:
@@ -511,6 +517,7 @@ async function openHotel(hotelId) {
     const RULE_TYPE_LABEL = { min_stay: "Minimum stay", no_checkout: "No check-out", compulsory_meal: "Compulsory meal", surcharge: "Surcharge", cancellation: "Cancellation", deposit: "Deposit" };
     const ruleRows = generalRules
       .filter(r => !(r.label && (r.label.toLowerCase().includes("promotion") || r.label.startsWith(OFFER_PREFIX) || r.label.startsWith(CHILDNOTE_PREFIX))))
+      .filter(r => !GTK_PROMOTE_TYPES.includes(r.type))
       .filter(r => r.text && r.text.trim())
       .map(r => `<tr><td>${esc(r.type === "other" && r.label ? r.label : (RULE_TYPE_LABEL[r.type] || r.label || r.type))}</td><td>${esc(r.text).replace(/\n/g,"<br>")}</td></tr>`)
       .join("");
@@ -548,15 +555,18 @@ async function openHotel(hotelId) {
   function assessmentBlockHtml() {
     if (!hotel.assessment) return '<div class="muted">No assessment yet.</div>';
     const hasStructuredOccupancy = (roomTypes || []).some(rt => rt.max_persons != null || rt.max_adults != null);
-    const hasStructuredChildPolicy = (rules || []).some(ru => ru.type === "extra_bed" && (ru.age_from != null || ru.age_to != null));
+    const hasStructuredChildPolicy = (rules || []).some(ru => (ru.type === "extra_bed" || ru.type === "child_price") && (ru.age_from != null || ru.age_to != null));
     // Match headings by keyword rather than one exact wording -- different hotels' source text
     // phrases this block differently (e.g. "Maximum Occupancy in Room" vs. "Maximum Room Occupancy
     // and Extra Room Features"), and an exact match silently stops hiding the block for any hotel
-    // whose heading doesn't match the original wording verbatim.
+    // whose heading doesn't match the original wording verbatim. Also catches stray one-line
+    // "X extra bed = N" summary facts some source text drops above the real headed blocks -- these
+    // duplicate (and can drift from) the structured, period-correct price shown in Child Policy /
+    // the Rates table, so once that's structured, the loose line shouldn't also show here.
     const blocks = hotel.assessment.split("\n\n").filter(block => {
       const heading = block.split("\n")[0].trim().toLowerCase();
       if (hasStructuredOccupancy && heading.includes("occupancy")) return false;
-      if (hasStructuredChildPolicy && heading.includes("child policy")) return false;
+      if (hasStructuredChildPolicy && (heading.includes("child policy") || heading.includes("extra bed"))) return false;
       return true;
     });
     if (!blocks.length) return '<div class="muted">No assessment yet.</div>';
@@ -566,8 +576,16 @@ async function openHotel(hotelId) {
     }).join("<hr style='border:none;border-top:1px solid #eee;margin:8px 0;'>")}</div>`;
   }
 
+  // Good to know also absorbs the GTK_PROMOTE_TYPES rules (min stay, no check-out, compulsory
+  // meal, surcharge) straight from the `rules` table -- no per-hotel data move required.
+  const RULE_NOTE_LABEL = { min_stay: "Minimum stay", no_checkout: "No check-out", compulsory_meal: "Compulsory meal", surcharge: "Surcharge" };
+  const ruleNotes = generalRules
+    .filter(r => GTK_PROMOTE_TYPES.includes(r.type) && r.text && r.text.trim())
+    .map(r => ({ kind: "warning", short_text: r.label || RULE_NOTE_LABEL[r.type] || r.type, long_text: r.text, room_type_id: null, visibility: "shared" }));
+  const allNotes = [...(notes || []), ...ruleNotes];
+
   const KIND_ICON = { warning: "!", tip: "i" };
-  const notesBlock = (notes || []).map(n => `
+  const notesBlock = allNotes.map(n => `
     <div class="gtk-card">
       <div class="gtk-icon ${esc(n.kind || 'tip')}">${KIND_ICON[n.kind] || "i"}</div>
       <div class="gtk-body">
