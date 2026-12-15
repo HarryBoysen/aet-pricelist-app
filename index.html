@@ -101,6 +101,24 @@
     background: var(--bg); color: var(--ink); text-decoration:none; }
   .link-btn:hover { border-color: var(--accent); }
   .link-btn.disabled { opacity:.45; pointer-events:none; }
+
+  /* Offers -- card grid styled like Ricko's design: title + % badge, detail bullets, validity, tags */
+  .offers-grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap:12px; margin-top:8px; }
+  .offer-card { border:1px solid var(--border); border-radius:10px; padding:12px 14px; background: var(--bg); }
+  .offer-head { display:flex; justify-content:space-between; align-items:baseline; gap:8px; margin-bottom:6px; }
+  .offer-title { font-weight:600; font-size:13.5px; }
+  .offer-pct { font-weight:700; font-size:15px; white-space:nowrap; }
+  .offer-details { font-size:12.5px; color: var(--ink-faint); margin-bottom:6px; }
+  .offer-details div { margin-bottom:2px; }
+  .offer-validity { font-size:12px; color: var(--ink-faint); border-top:1px dashed var(--border); padding-top:6px; margin-top:4px; }
+  .offer-validity div { margin-bottom:2px; }
+  .offer-tags { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
+  .offer-tag { font-size:11px; padding:3px 8px; border-radius:999px; white-space:nowrap; }
+  .offer-tag.combinable { background:#dcfce7; color:#166534; border:1px solid #16653433; }
+  .offer-tag.warn { background:none; color: var(--danger); }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .offer-tag.combinable { background:#14432a; color:#86efac; }
+  }
 </style>
 </head>
 <body>
@@ -305,7 +323,7 @@ async function openHotel(hotelId) {
 
   const [{ data: rates }, { data: rules }] = await Promise.all([
     roomTypeIds.length ? sb.from("rates").select("id,room_type_id,period_id,occupancy,pax,meal_plan,amount,on_request,rate_periods(date_from,date_to)").in("room_type_id", roomTypeIds) : Promise.resolve({data:[]}),
-    contractIds.length ? sb.from("rules").select("id,type,label,text,amount,amount_type,per,date_from,date_to,age_from,age_to,room_type_ids").in("contract_id", contractIds) : Promise.resolve({data:[]}),
+    contractIds.length ? sb.from("rules").select("id,type,label,text,amount,amount_type,per,value_int,date_from,date_to,age_from,age_to,room_type_ids").in("contract_id", contractIds) : Promise.resolve({data:[]}),
   ]);
 
   const today = todayISO();
@@ -383,7 +401,18 @@ async function openHotel(hotelId) {
     const parts = [];
     if (rt.max_adults != null) {
       let s = `${rt.max_adults} adults`;
-      if (rt.max_children) s += ` or ${Math.max((rt.max_adults||0)-1,0)} adults + ${rt.max_children} child`;
+      if (rt.max_children) {
+        // The adult count in the "with children" combo is whatever's left of max_persons once
+        // the children are seated -- NOT always max_adults-1 (that only holds when the room's
+        // pure-adults cap is exactly "base adults + 1 extra bed"). Some rooms are sold as a single
+        // fixed combo with no separate adults-only figure at all (e.g. a Family Room that's always
+        // "2 adults + 2 children"); there, combo adults equals max_adults itself, so we drop the
+        // "or" and just state the combo plainly instead of a confusing "2 adults or 2 adults + 2 child".
+        const comboAdults = Math.max((rt.max_persons ?? rt.max_adults) - rt.max_children, 0);
+        s = comboAdults === rt.max_adults
+          ? `${comboAdults} adults + ${rt.max_children} child`
+          : `${rt.max_adults} adults or ${comboAdults} adults + ${rt.max_children} child`;
+      }
       parts.push(s);
     }
     if (rt.breakfast_for != null) parts.push(`breakfast for ${rt.breakfast_for}`);
@@ -406,8 +435,36 @@ async function openHotel(hotelId) {
   }).join("");
 
   const generalRules = (rules || []).filter(ru => !(ru.room_type_ids && ru.room_type_ids.length));
-  const promoBlock = generalRules.filter(r => r.label && r.label.toLowerCase().includes("promotion"))
-    .map(r => `<div class="note">${esc(r.text).replace(/\n/g,"<br>")}</div>`).join("");
+
+  // "Offers" -- one card per structured offer (as in Ricko's design). An offer is a general rule
+  // whose label is prefixed "Offer: "; the body text uses a small line-prefix convention so the
+  // card can show detail bullets, validity windows and combinability tags separately:
+  //   D: <detail bullet, e.g. a discount tier or condition>
+  //   V: <a single validity line, e.g. "Stay 01 Nov 26 -> 27 Dec 26">
+  //   C:+<name>   a pill naming another offer this one combines with
+  //   C:!<text>   a plain warning, e.g. "Not with early bird"
+  // amount/value_int hold the headline percentage (value_int = lower tier, amount = upper/only tier).
+  const OFFER_PREFIX = "Offer: ";
+  function offerCardHtml(r) {
+    const lines = (r.text || "").split("\n").map(l => l.trim()).filter(Boolean);
+    const details = lines.filter(l => l.startsWith("D:")).map(l => l.slice(2).trim());
+    const validity = lines.filter(l => l.startsWith("V:")).map(l => l.slice(2).trim());
+    const tags = lines.filter(l => l.startsWith("C:")).map(l => l.slice(2).trim());
+    const pct = r.value_int != null && r.amount != null && r.value_int !== r.amount
+      ? `${esc(String(r.value_int))} / ${esc(String(r.amount))} %`
+      : (r.amount != null ? `${esc(String(r.amount))} %` : "");
+    return `
+      <div class="offer-card">
+        <div class="offer-head"><div class="offer-title">${esc(r.label.slice(OFFER_PREFIX.length))}</div>${pct ? `<div class="offer-pct">${pct}</div>` : ""}</div>
+        ${details.length ? `<div class="offer-details">${details.map(d => `<div>${esc(d)}</div>`).join("")}</div>` : ""}
+        ${validity.length ? `<div class="offer-validity">${validity.map(v => `<div>${esc(v)}</div>`).join("")}</div>` : ""}
+        ${tags.length ? `<div class="offer-tags">${tags.map(t => t.startsWith("+")
+          ? `<span class="offer-tag combinable">+ ${esc(t.slice(1).trim())}</span>`
+          : `<span class="offer-tag warn">${esc(t.startsWith("!") ? t.slice(1).trim() : t)}</span>`).join("")}</div>` : ""}
+      </div>`;
+  }
+  const offerRules = generalRules.filter(r => r.label && r.label.startsWith(OFFER_PREFIX));
+  const promoBlock = offerRules.length ? `<div class="offers-grid">${offerRules.map(offerCardHtml).join("")}</div>` : "";
 
   // "Child Policy" -- a consolidated summary at the bottom (as in Ricko's design).
   // Room-level max occupancy is already shown under each room type above (occupancyDetailLine +
@@ -444,7 +501,7 @@ async function openHotel(hotelId) {
   function rulesSection() {
     const RULE_TYPE_LABEL = { min_stay: "Minimum stay", no_checkout: "No check-out", compulsory_meal: "Compulsory meal", surcharge: "Surcharge", cancellation: "Cancellation", deposit: "Deposit" };
     const ruleRows = generalRules
-      .filter(r => !(r.label && r.label.toLowerCase().includes("promotion")))
+      .filter(r => !(r.label && (r.label.toLowerCase().includes("promotion") || r.label.startsWith(OFFER_PREFIX))))
       .filter(r => r.text && r.text.trim())
       .map(r => `<tr><td>${esc(r.type === "other" && r.label ? r.label : (RULE_TYPE_LABEL[r.type] || r.label || r.type))}</td><td>${esc(r.text).replace(/\n/g,"<br>")}</td></tr>`)
       .join("");
