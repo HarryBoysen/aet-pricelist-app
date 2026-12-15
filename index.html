@@ -563,10 +563,19 @@ async function openHotel(hotelId) {
     // "X extra bed = N" summary facts some source text drops above the real headed blocks -- these
     // duplicate (and can drift from) the structured, period-correct price shown in Child Policy /
     // the Rates table, so once that's structured, the loose line shouldn't also show here.
+    // Some hotels' Child Policy narrative is split across several "\n\n"-separated blocks (one
+    // per room-type group, e.g. "Deluxe, Deluxe Seaside, Seaside Pool Access types:" continuing
+    // straight on from the "Child Policy" block above it, with no heading word of its own) -- once
+    // a hide-worthy heading starts a run, keep hiding continuation blocks (heading ends with ":")
+    // until a block that looks like an actual new heading shows up.
+    let hiding = false;
     const blocks = hotel.assessment.split("\n\n").filter(block => {
       const heading = block.split("\n")[0].trim().toLowerCase();
-      if (hasStructuredOccupancy && heading.includes("occupancy")) return false;
-      if (hasStructuredChildPolicy && (heading.includes("child policy") || heading.includes("extra bed"))) return false;
+      const startsOccupancy = hasStructuredOccupancy && heading.includes("occupancy");
+      const startsChildPolicy = hasStructuredChildPolicy && (heading.includes("child policy") || heading.includes("extra bed"));
+      if (startsOccupancy || startsChildPolicy) { hiding = true; return false; }
+      if (hiding && heading.endsWith(":")) return false;
+      hiding = false;
       return true;
     });
     if (!blocks.length) return '<div class="muted">No assessment yet.</div>';
