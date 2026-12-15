@@ -340,11 +340,18 @@ async function openHotel(hotelId) {
   }
 
   function extraBedForPeriod(extraBedRules, period) {
+    // NOTE: the period objects this is called with (built in roomRatesTable below) use
+    // {from, to} -- not {date_from, date_to}. A previous version of this function read
+    // period.date_from/period.date_to, which are always undefined on that shape, so the overlap
+    // test was always trivially true and .find() always returned the first rule in the array --
+    // silently showing period 1's extra-bed price for every period whenever a room's extra bed
+    // price actually varies across periods (it only looked right when every period happened to
+    // share the same amount).
     if (!extraBedRules.length) return null;
     if (!period) return extraBedRules[0];
     const match = extraBedRules.find(r =>
-      (!r.date_from || !period.date_to || r.date_from <= period.date_to) &&
-      (!r.date_to || !period.date_from || r.date_to >= period.date_from));
+      (!r.date_from || !period.to || r.date_from <= period.to) &&
+      (!r.date_to || !period.from || r.date_to >= period.from));
     return match || extraBedRules[0];
   }
 
