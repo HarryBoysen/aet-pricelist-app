@@ -67,6 +67,41 @@
     :root:not([data-theme="light"]) .gtk-badge.shared { background:#14432a; color:#86efac; }
     :root:not([data-theme="light"]) .gtk-badge.internal { background:#1e3a5c; color:#93c5fd; }
   }
+
+  /* Hotel header -- choice/stars badges, ratings row, "from" price, location line */
+  .hotel-header { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap; }
+  .hotel-header h2 { margin:0 0 2px; }
+  .hotel-badges { display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin:2px 0 4px; }
+  .choice-badge { font-size:11px; font-weight:600; padding:3px 9px; border-radius:999px; white-space:nowrap; }
+  .choice-badge.first-choice { background:#dcfce7; color:#166534; }
+  .choice-badge.alternative { background:#f1f5f9; color:#475569; }
+  .stars-badge { font-size:11px; font-weight:600; padding:3px 9px; border-radius:999px; background: var(--bg); border:1px solid var(--border); color: var(--ink-faint); white-space:nowrap; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .choice-badge.first-choice { background:#14432a; color:#86efac; }
+    :root:not([data-theme="light"]) .choice-badge.alternative { background:#262b33; color:#aab2bf; }
+  }
+  .rating-block { text-align:right; }
+  .rating-row { display:flex; gap:6px; justify-content:flex-end; flex-wrap:wrap; }
+  .from-price { font-weight:700; font-size:15px; margin-top:4px; }
+  .from-price .unit { font-weight:400; font-size:12px; color: var(--ink-faint); }
+
+  /* Tabs */
+  .tab-nav { display:flex; gap:4px; border-bottom:1px solid var(--border); margin:16px 0 0; flex-wrap:wrap; }
+  .tab-btn { background:none; border:none; color: var(--ink-faint); padding:8px 12px; font-size:13.5px; font-weight:600;
+    border-bottom:2px solid transparent; border-radius:0; cursor:pointer; }
+  .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .tab-panel { padding-top:12px; }
+  .tab-panel.hidden { display:none; }
+
+  /* Profile tab */
+  .profile-grid { display:grid; grid-template-columns: 1fr 1fr; gap:16px; margin-top:8px; }
+  .profile-box { font-size:13px; }
+  .profile-box-title { font-size:11px; font-weight:600; color: var(--ink-faint); text-transform:uppercase; letter-spacing:.03em; margin-bottom:6px; }
+  .links-row { display:flex; gap:8px; flex-wrap:wrap; }
+  .link-btn { display:inline-block; font-size:13px; padding:7px 12px; border-radius:8px; border:1px solid var(--border);
+    background: var(--bg); color: var(--ink); text-decoration:none; }
+  .link-btn:hover { border-color: var(--accent); }
+  .link-btn.disabled { opacity:.45; pointer-events:none; }
 </style>
 </head>
 <body>
@@ -186,7 +221,7 @@ sb.auth.onAuthStateChange((event) => {
 
 async function loadHotels() {
   const { data, error } = await sb.from("hotels")
-    .select("id,name,area,currency,stars_official,status,assessment,destinations(name,countries(name)),hotel_scores(source,score)")
+    .select("id,name,area,currency,stars_official,stars_ours,status,assessment,website,booking_url,tripadvisor_url,guide_url,destinations(name,countries(name)),hotel_scores(source,score,rank,rank_of)")
     .order("name");
   if (error) {
     document.getElementById("listStatus").textContent = "Error: " + error.message;
@@ -200,6 +235,27 @@ async function loadHotels() {
   renderGrid();
 }
 
+function statusBadgeHtml(h) {
+  if (h.status === "first_choice") return `<span class="choice-badge first-choice">First choice</span>`;
+  if (h.status === "alternative") return `<span class="choice-badge alternative">Second choice</span>`;
+  return "";
+}
+function starsBadgeHtml(h) {
+  const s = h.stars_official ?? h.stars_ours;
+  if (s == null) return "";
+  return `<span class="stars-badge">${esc(String(s))} stars</span>`;
+}
+function ratingPillsHtml(h) {
+  return (h.hotel_scores || []).map(s => {
+    if (s.source === "tripadvisor") {
+      if (s.rank != null) return `<span class="score">#${s.rank}${s.rank_of ? " of " + s.rank_of : ""} Tripadvisor</span>`;
+      if (s.score != null) return `<span class="score">${s.score} Tripadvisor</span>`;
+      return "";
+    }
+    return `<span class="score">${esc(s.source)} ${s.score}</span>`;
+  }).join("");
+}
+
 function renderGrid() {
   const q = document.getElementById("search").value.trim().toLowerCase();
   const country = document.getElementById("countryFilter").value;
@@ -210,11 +266,13 @@ function renderGrid() {
     return true;
   });
   grid.innerHTML = filtered.map(h => {
-    const scores = (h.hotel_scores || []).map(s => `<span class="score">${esc(s.source)} ${s.score}</span>`).join("");
+    const scores = ratingPillsHtml(h);
     const dest = h.destinations ? `${esc(h.destinations.name)}, ${esc(h.destinations.countries?.name || "")}` : "";
+    const badges = statusBadgeHtml(h) + starsBadgeHtml(h);
     return `<div class="card" data-id="${h.id}">
       <h3>${esc(h.name)}</h3>
       <div class="muted">${dest}${h.area ? " · " + esc(h.area) : ""}</div>
+      ${badges ? `<div class="hotel-badges" style="margin-top:4px;">${badges}</div>` : ""}
       <div style="margin-top:6px;">${scores}</div>
     </div>`;
   }).join("");
@@ -398,6 +456,45 @@ async function openHotel(hotelId) {
     `;
   }
 
+  // Profile tab helpers
+  function computeFromPrice() {
+    const priced = (rates || []).filter(r => r.amount != null);
+    if (!priced.length) return null;
+    const current = priced.filter(r => !r.rate_periods || r.rate_periods.date_to >= today);
+    const usable = current.length ? current : priced;
+    return Math.min(...usable.map(r => r.amount));
+  }
+  const fromPrice = computeFromPrice();
+
+  function linksBoxHtml() {
+    const items = [
+      { label: "Website", url: hotel.website },
+      { label: "Booking", url: hotel.booking_url },
+      { label: "Tripadvisor", url: hotel.tripadvisor_url },
+    ];
+    return `<div class="links-row">${items.map(it => it.url
+      ? `<a class="link-btn" href="${esc(it.url)}" target="_blank" rel="noopener">${esc(it.label)} &#8599;</a>`
+      : `<span class="link-btn disabled">${esc(it.label)} &#8599;</span>`
+    ).join("")}</div>`;
+  }
+
+  // "Our assessment" -- the free-text assessment, filtered so info already broken out into
+  // structured fields elsewhere (per-room occupancy, Child Policy) doesn't also show here raw.
+  function assessmentBlockHtml() {
+    if (!hotel.assessment) return '<div class="muted">No assessment yet.</div>';
+    const hasStructuredOccupancy = (roomTypes || []).some(rt => rt.max_persons != null || rt.max_adults != null);
+    const hasStructuredChildPolicy = (rules || []).some(ru => ru.type === "extra_bed" && (ru.age_from != null || ru.age_to != null));
+    const graduated = new Set();
+    if (hasStructuredOccupancy) graduated.add("Maximum Occupancy in Room");
+    if (hasStructuredChildPolicy) graduated.add("Child Policy");
+    const blocks = hotel.assessment.split("\n\n").filter(block => !graduated.has(block.split("\n")[0].trim()));
+    if (!blocks.length) return '<div class="muted">No assessment yet.</div>';
+    return `<div class="note">${blocks.map(block => {
+      const lines = block.split("\n");
+      return "<b>" + esc(lines[0]) + "</b>" + (lines.length > 1 ? "<br>" + esc(lines.slice(1).join("\n")).replace(/\n/g,"<br>") : "");
+    }).join("<hr style='border:none;border-top:1px solid #eee;margin:8px 0;'>")}</div>`;
+  }
+
   const KIND_ICON = { warning: "!", tip: "i" };
   const notesBlock = (notes || []).map(n => `
     <div class="gtk-card">
@@ -412,8 +509,18 @@ async function openHotel(hotelId) {
   `).join("") || '<div class="muted">No notes yet.</div>';
 
   content.innerHTML = `
-    <h2>${esc(hotel.name)}</h2>
-    <div class="muted">${esc(hotel.destinations?.name || "")}, ${esc(hotel.destinations?.countries?.name || "")}${hotel.area ? " · " + esc(hotel.area) : ""}</div>
+    <div class="hotel-header">
+      <div>
+        <h2>${esc(hotel.name)}</h2>
+        <div class="hotel-badges">${statusBadgeHtml(hotel)}${starsBadgeHtml(hotel)}</div>
+        <div class="muted">${esc(hotel.destinations?.name || "")}, ${esc(hotel.destinations?.countries?.name || "")}${hotel.area ? " · " + esc(hotel.area) : ""}</div>
+      </div>
+      <div class="rating-block">
+        <div class="rating-row">${ratingPillsHtml(hotel)}</div>
+        ${fromPrice != null ? `<div class="from-price">${fmtMoney(fromPrice, hotel.currency)} <span class="unit">from, per room/night</span></div>` : ""}
+      </div>
+    </div>
+
     <div class="section-title">Good to know</div>
     ${notesBlock}
     <div style="margin-top:8px;">
@@ -423,28 +530,60 @@ async function openHotel(hotelId) {
         <button id="addNoteBtn">Add note</button>
       </div>
     </div>
-    ${(() => {
-        if (!hotel.assessment) return "";
-        // Once a block's info has been broken out properly (per room type, or moved into
-        // Good to know above), don't also show the same thing again as raw text here --
-        // only still-unstructured hotel-level notes fall back to showing here.
-        const hasStructuredOccupancy = (roomTypes || []).some(rt => rt.max_persons != null || rt.max_adults != null);
-        const hasStructuredChildPolicy = (rules || []).some(ru => ru.type === "extra_bed" && (ru.age_from != null || ru.age_to != null));
-        const graduated = new Set();
-        if (hasStructuredOccupancy) graduated.add("Maximum Occupancy in Room");
-        if (hasStructuredChildPolicy) graduated.add("Child Policy");
-        const blocks = hotel.assessment.split("\n\n").filter(block => !graduated.has(block.split("\n")[0].trim()));
-        if (!blocks.length) return "";
-        return `<div class="section-title">Other hotel notes (not yet structured)</div><div class="note">${blocks.map(block => {
-          const lines = block.split("\n");
-          return "<b>" + esc(lines[0]) + "</b>" + (lines.length > 1 ? "<br>" + esc(lines.slice(1).join("\n")).replace(/\n/g,"<br>") : "");
-        }).join("<hr style='border:none;border-top:1px solid #eee;margin:8px 0;'>")}</div>`;
-      })()}
-    ${roomSections}
-    ${promoBlock ? `<div class="section-title">Promotions / offers</div>${promoBlock}` : ""}
-    ${childrenAndRoomsSection()}
-    ${rulesSection()}
+
+    <div class="tab-nav">
+      <button class="tab-btn active" data-tab="profile">Profile</button>
+      <button class="tab-btn" data-tab="rates">Rates</button>
+      <button class="tab-btn" data-tab="offers">Offers</button>
+      <button class="tab-btn" data-tab="children">Children and rooms</button>
+      <button class="tab-btn" data-tab="rules">Rules</button>
+    </div>
+
+    <div class="tab-panel" data-panel="profile">
+      <div class="profile-grid">
+        <div class="profile-box">
+          <div class="profile-box-title">Our assessment</div>
+          ${assessmentBlockHtml()}
+          ${hotel.guide_url ? `<div style="margin-top:8px;"><a class="link-btn" href="${esc(hotel.guide_url)}" target="_blank" rel="noopener">Online hotel report &#8599;</a></div>` : ""}
+        </div>
+        <div>
+          <div class="profile-box" style="margin-bottom:16px;">
+            <div class="profile-box-title">Our stars &middot; official</div>
+            <div>${hotel.stars_official != null ? esc(String(hotel.stars_official)) : "–"}${hotel.stars_ours != null ? " · our rating " + esc(String(hotel.stars_ours)) : ""}</div>
+          </div>
+          <div class="profile-box">
+            <div class="profile-box-title">Links</div>
+            ${linksBoxHtml()}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="tab-panel hidden" data-panel="rates">
+      ${roomSections}
+    </div>
+
+    <div class="tab-panel hidden" data-panel="offers">
+      ${promoBlock || '<div class="muted">No offers in the current contract.</div>'}
+    </div>
+
+    <div class="tab-panel hidden" data-panel="children">
+      ${childrenAndRoomsSection() || '<div class="muted">No child policy registered yet.</div>'}
+    </div>
+
+    <div class="tab-panel hidden" data-panel="rules">
+      ${rulesSection() || '<div class="muted">No rules registered yet.</div>'}
+    </div>
   `;
+
+  content.querySelectorAll(".tab-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      content.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      content.querySelectorAll(".tab-panel").forEach(p => p.classList.add("hidden"));
+      btn.classList.add("active");
+      content.querySelector(`.tab-panel[data-panel="${btn.dataset.tab}"]`).classList.remove("hidden");
+    });
+  });
 
   document.getElementById("addNoteBtn")?.addEventListener("click", async () => {
     const text = document.getElementById("newNoteText").value.trim();
