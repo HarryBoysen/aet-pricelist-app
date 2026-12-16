@@ -569,7 +569,9 @@ async function openHotel(hotelId) {
   function videoBoxHtml() {
     const embed = driveEmbedUrl(hotel.video_url);
     if (!embed) return '<div class="muted">No video yet.</div>';
-    return `<iframe src="${esc(embed)}" style="width:100%; aspect-ratio:16/9; border:0; border-radius:6px;" allow="autoplay" allowfullscreen></iframe>`;
+    // Shown at ~2/3 size: many of the source clips are old and low-resolution,
+    // and scaling them down a bit makes that less noticeable.
+    return `<iframe src="${esc(embed)}" style="width:66%; min-width:280px; aspect-ratio:16/9; border:0; border-radius:6px; display:block;" allow="autoplay" allowfullscreen></iframe>`;
   }
 
   function linksBoxHtml() {
