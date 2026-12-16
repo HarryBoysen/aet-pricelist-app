@@ -238,7 +238,7 @@ sb.auth.onAuthStateChange((event) => {
 
 async function loadHotels() {
   const { data, error } = await sb.from("hotels")
-    .select("id,name,area,currency,stars_official,stars_ours,status,assessment,website,booking_url,tripadvisor_url,guide_url,destinations(name,countries(name)),hotel_scores(source,score,rank,rank_of)")
+    .select("id,name,area,currency,stars_official,stars_ours,status,assessment,website,booking_url,tripadvisor_url,video_url,guide_url,destinations(name,countries(name)),hotel_scores(source,score,rank,rank_of)")
     .order("name");
   if (error) {
     document.getElementById("listStatus").textContent = "Error: " + error.message;
@@ -556,6 +556,22 @@ async function openHotel(hotelId) {
   }
   const fromPrice = computeFromPrice();
 
+  // Turns a Google Drive share link (.../file/d/FILE_ID/view?... or ...?id=FILE_ID) into Drive's
+  // embeddable "/preview" URL. Drive's own preview player already requires a click to start
+  // playback (no autoplay), so a plain iframe embed is all "click to play" needs -- no custom
+  // video player required.
+  function driveEmbedUrl(url) {
+    if (!url) return null;
+    const m = url.match(/\/file\/d\/([a-zA-Z0-9_-]+)/) || url.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+    if (!m) return null;
+    return `https://drive.google.com/file/d/${m[1]}/preview`;
+  }
+  function videoBoxHtml() {
+    const embed = driveEmbedUrl(hotel.video_url);
+    if (!embed) return '<div class="muted">No video yet.</div>';
+    return `<iframe src="${esc(embed)}" style="width:100%; aspect-ratio:16/9; border:0; border-radius:6px;" allow="autoplay" allowfullscreen></iframe>`;
+  }
+
   function linksBoxHtml() {
     const items = [
       { label: "Website", url: hotel.website },
@@ -653,6 +669,7 @@ async function openHotel(hotelId) {
       <button class="tab-btn" data-tab="offers">Offers</button>
       <button class="tab-btn" data-tab="children">Children</button>
       <button class="tab-btn" data-tab="rules">Rules</button>
+      <button class="tab-btn" data-tab="video">Video</button>
     </div>
 
     <div class="tab-panel" data-panel="profile">
@@ -692,6 +709,11 @@ async function openHotel(hotelId) {
 
     <div class="tab-panel" data-panel="rules">
       ${rulesSection() || '<div class="section-title">Rules</div><div class="muted">No rules registered yet.</div>'}
+    </div>
+
+    <div class="tab-panel" data-panel="video">
+      <div class="section-title">Video</div>
+      ${videoBoxHtml()}
     </div>
   `;
 
