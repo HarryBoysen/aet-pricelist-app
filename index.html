@@ -438,7 +438,12 @@ async function openHotel(hotelId) {
 
   const roomSections = (roomTypes || []).map(rt => {
     const roomRules = (rules || []).filter(ru => (ru.room_type_ids || []).includes(rt.id));
-    const extraBed = roomRules.filter(ru => ru.type === "extra_bed" && ru.amount != null);
+    // An extra_bed rule with an age range is a child-specific fact (e.g. "Extra bed (child,
+    // Superior)") -- that belongs only in the Child Policy table below, never in this room's own
+    // "Extra bed (adult)" column, which is for the genuine adult/period-varying extra-bed price.
+    // Without this check, a room with no real adult extra bed (just a child one) would wrongly
+    // show the child's price as if any adult could take an extra bed too.
+    const extraBed = roomRules.filter(ru => ru.type === "extra_bed" && ru.amount != null && ru.age_from == null && ru.age_to == null);
     const otherNotes = roomRules.filter(ru => ru.type === "other" && ru.text && ru.text.trim());
     return `
       <div class="section-title">${esc(rt.name)}</div>
