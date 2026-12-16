@@ -423,7 +423,13 @@ async function openHotel(hotelId) {
       parts.push(s);
     }
     if (rt.extra_beds_max) parts.push(`${rt.extra_beds_max} extra bed${rt.extra_beds_max === 1 ? "" : "s"}`);
-    if (rt.breakfast_for != null) parts.push(`breakfast for ${rt.breakfast_for}`);
+    if (rt.breakfast_for != null) {
+      // Most hotels are BB (breakfast only), but a few are contracted on Half Board -- "incl. HB"
+      // in the source means every meal-plan-inclusive price here is actually HB, not just breakfast,
+      // so say so rather than mislabeling it (checked off the room's own rates, not a separate field).
+      const hasHalfBoard = (ratesByRoom[rt.id] || []).some(r => r.meal_plan === "HB");
+      parts.push(`${hasHalfBoard ? "half board" : "breakfast"} for ${rt.breakfast_for}`);
+    }
     if (rt.max_persons == null && rt.max_adults == null) parts.push("max occupancy not specified");
     const line = parts.length ? `<div class="muted">${esc(parts.join(" · "))}</div>` : "";
     const note = rt.notes ? `<div class="muted">${esc(rt.notes)}</div>` : "";
