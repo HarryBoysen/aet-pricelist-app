@@ -140,6 +140,7 @@
   </div>
   <div id="userBox" class="hidden">
     <span class="muted" id="whoami"></span>
+    <button class="secondary hidden" id="dqBtn" type="button">Data quality</button>
     <button class="secondary" id="logoutBtn">Log out</button>
   </div>
 </header>
@@ -158,6 +159,28 @@
     <button class="secondary back" id="backBtn">&larr; Back to list</button>
     <div id="detailContent"></div>
   </div>
+
+  <div id="dataQuality" class="hidden">
+    <button class="secondary back" id="dqBackBtn">&larr; Back to list</button>
+    <h2 style="margin:10px 0 4px;">Data quality warnings</h2>
+    <div class="muted" style="margin-bottom:10px;">
+      Internal only -- flagged for a human glance, not necessarily wrong. Covers all hotels, not just the 10-hotel pilot.
+    </div>
+    <div class="toolbar">
+      <input type="text" id="dqSearch" placeholder="Search hotel or room...">
+      <select id="dqTypeFilter"><option value="">All warning types</option></select>
+    </div>
+    <div class="muted" id="dqStatus">Loading...</div>
+    <table id="dqTable" style="width:100%; border-collapse:collapse;">
+      <thead><tr>
+        <th style="text-align:left; padding:6px 8px; border-bottom:1px solid #ddd;">Hotel</th>
+        <th style="text-align:left; padding:6px 8px; border-bottom:1px solid #ddd;">Room</th>
+        <th style="text-align:left; padding:6px 8px; border-bottom:1px solid #ddd;">Type</th>
+        <th style="text-align:left; padding:6px 8px; border-bottom:1px solid #ddd;">Detail</th>
+      </tr></thead>
+      <tbody id="dqTableBody"></tbody>
+    </table>
+  </div>
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
@@ -168,6 +191,8 @@ const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 let allHotels = [];
 let myOrgIds = [];
+let dqWarnings = [];
+const AET_ORG_ID = "9b7c174e-1afb-4697-9cef-3aaa14f18408";
 
 function esc(s) {
   return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -196,11 +221,13 @@ async function refreshAuthUI() {
     document.getElementById("whoami").textContent = session.user.email;
     const { data: mems } = await sb.from("memberships").select("org_id").eq("user_id", session.user.id);
     myOrgIds = (mems || []).map(m => m.org_id);
+    document.getElementById("dqBtn").classList.toggle("hidden", !myOrgIds.includes(AET_ORG_ID));
     document.getElementById("listStatus").textContent = "Loading hotels...";
     await loadHotels();
   } else {
     document.getElementById("authBox").classList.remove("hidden");
     document.getElementById("userBox").classList.add("hidden");
+    document.getElementById("dqBtn").classList.add("hidden");
     document.getElementById("listStatus").textContent = "Log in to see hotels.";
     document.getElementById("grid").innerHTML = "";
   }
@@ -312,6 +339,52 @@ document.getElementById("backBtn").addEventListener("click", () => {
   document.getElementById("detail").classList.remove("open");
   document.getElementById("hotelList").classList.remove("hidden");
 });
+
+// Point 5 (Ricko's review, 17 Dec 2026) -- data-quality warnings, read from the
+// v_data_quality_warnings view (4 checks computed server-side: price anomalies,
+// expired contracts, overlapping periods, large price swings). AET-internal only.
+async function openDataQuality() {
+  document.getElementById("hotelList").classList.add("hidden");
+  document.getElementById("dataQuality").classList.remove("hidden");
+  document.getElementById("dqStatus").textContent = "Loading...";
+  const { data, error } = await sb.from("v_data_quality_warnings")
+    .select("hotel_id,hotel_name,room_type_name,warning_type,severity,detail,sort_date")
+    .order("warning_type").order("hotel_name");
+  if (error) {
+    document.getElementById("dqStatus").textContent = "Error: " + error.message;
+    return;
+  }
+  dqWarnings = data || [];
+  const types = [...new Set(dqWarnings.map(w => w.warning_type))].sort();
+  document.getElementById("dqTypeFilter").innerHTML = '<option value="">All warning types</option>'
+    + types.map(t => `<option value="${esc(t)}">${esc(t)} (${dqWarnings.filter(w => w.warning_type === t).length})</option>`).join("");
+  renderDqTable();
+}
+function renderDqTable() {
+  const q = document.getElementById("dqSearch").value.trim().toLowerCase();
+  const type = document.getElementById("dqTypeFilter").value;
+  const rows = dqWarnings.filter(w => {
+    if (type && w.warning_type !== type) return false;
+    if (!q) return true;
+    return (w.hotel_name || "").toLowerCase().includes(q) || (w.room_type_name || "").toLowerCase().includes(q);
+  });
+  document.getElementById("dqStatus").textContent = `${rows.length} of ${dqWarnings.length} warnings`;
+  document.getElementById("dqTableBody").innerHTML = rows.map(w => `
+    <tr>
+      <td style="padding:6px 8px; border-bottom:1px solid #eee;">${esc(w.hotel_name)}</td>
+      <td style="padding:6px 8px; border-bottom:1px solid #eee;">${esc(w.room_type_name || "–")}</td>
+      <td style="padding:6px 8px; border-bottom:1px solid #eee;">${esc(w.warning_type)}</td>
+      <td style="padding:6px 8px; border-bottom:1px solid #eee;">${esc(w.detail)}</td>
+    </tr>
+  `).join("");
+}
+document.getElementById("dqBtn").addEventListener("click", openDataQuality);
+document.getElementById("dqBackBtn").addEventListener("click", () => {
+  document.getElementById("dataQuality").classList.add("hidden");
+  document.getElementById("hotelList").classList.remove("hidden");
+});
+document.getElementById("dqSearch").addEventListener("input", renderDqTable);
+document.getElementById("dqTypeFilter").addEventListener("change", renderDqTable);
 
 async function openHotel(hotelId) {
   document.getElementById("hotelList").classList.add("hidden");
