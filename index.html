@@ -150,6 +150,7 @@
     <div class="toolbar">
       <input type="text" id="search" placeholder="Search hotel name...">
       <select id="countryFilter"><option value="">All countries</option></select>
+      <button class="secondary hidden" id="exportBtn" type="button">Export to Excel</button>
     </div>
     <div class="muted" id="listStatus">Log in to see hotels.</div>
     <div class="grid" id="grid"></div>
@@ -184,6 +185,7 @@
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script>
 const SUPABASE_URL = "https://llmkdvyacgnsmydmztle.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable__QPlYvGZ6QLZ-bBnRkT3zQ_7OWUaqwg";
@@ -331,9 +333,156 @@ function renderGrid() {
   grid.querySelectorAll(".card").forEach(el => {
     el.addEventListener("click", () => openHotel(el.dataset.id));
   });
+  document.getElementById("exportBtn").classList.toggle("hidden", !country);
 }
 document.getElementById("search").addEventListener("input", renderGrid);
 document.getElementById("countryFilter").addEventListener("change", renderGrid);
+
+// Point 8 (Ricko's review, 17 Dec 2026) -- Excel export per country, for sending a price
+// list on to a partner (e.g. DANexplore). Only ever includes shared/customer-facing data:
+// published contracts, offers, and hotel_notes with visibility 'shared' -- internal notes
+// and drafts are excluded regardless of who is exporting, since the file leaves the system.
+document.getElementById("exportBtn").addEventListener("click", async () => {
+  const country = document.getElementById("countryFilter").value;
+  if (!country) return;
+  const btn = document.getElementById("exportBtn");
+  const originalLabel = btn.textContent;
+  btn.textContent = "Exporting...";
+  btn.disabled = true;
+  try {
+    await exportCountryToExcel(country);
+  } catch (e) {
+    alert("Export failed: " + e.message);
+  } finally {
+    btn.textContent = originalLabel;
+    btn.disabled = false;
+  }
+});
+
+// A `.in(column, ids)` filter puts every id in the URL -- fine for one hotel, but a country
+// with 100+ hotels (e.g. Thailand has 200+) builds a URL long enough that the server rejects
+// it outright ("Request Header Fields Too Large"). Chunking keeps each request small.
+async function fetchInChunks(buildQuery, ids, chunkSize = 50) {
+  const chunks = [];
+  for (let i = 0; i < ids.length; i += chunkSize) chunks.push(ids.slice(i, i + chunkSize));
+  const results = await Promise.all(chunks.map(buildQuery));
+  for (const r of results) if (r.error) throw new Error(r.error.message);
+  return results.flatMap(r => r.data || []);
+}
+
+async function exportCountryToExcel(country) {
+  const EXPORT_OCC_LABELS = { single: "1 person", double: "2 people", triple: "3 people", quad: "4 people",
+    quint: "5 people", hex: "6 people", extra_bed_adult: "Extra bed (adult)", extra_bed_child: "Extra bed (child)",
+    extra_person: "Extra person", per_unit: "Per room" };
+  const hotelsInCountry = allHotels.filter(h => h.destinations?.countries?.name === country).sort((a,b) => a.name.localeCompare(b.name));
+  const hotelIds = hotelsInCountry.map(h => h.id);
+  if (!hotelIds.length) { alert("No hotels found for " + country); return; }
+
+  const [roomTypes, contracts, notes] = await Promise.all([
+    fetchInChunks(ids => sb.from("room_types").select("id,name,sort_order,hotel_id").in("hotel_id", ids), hotelIds),
+    fetchInChunks(ids => sb.from("contracts").select("id,hotel_id,season_label,valid_from,valid_to").in("hotel_id", ids).eq("status", "published"), hotelIds),
+    fetchInChunks(ids => sb.from("hotel_notes").select("hotel_id,kind,short_text,long_text,room_type_id").in("hotel_id", ids).eq("visibility", "shared").is("archived_at", null), hotelIds),
+  ]);
+  const roomTypeIds = roomTypes.map(r => r.id);
+  const contractIds = contracts.map(c => c.id);
+  const roomTypeById = {}; roomTypes.forEach(r => roomTypeById[r.id] = r);
+  const contractsByHotel = {}; contracts.forEach(c => (contractsByHotel[c.hotel_id] = contractsByHotel[c.hotel_id] || []).push(c));
+
+  const [rates, offers] = await Promise.all([
+    fetchInChunks(ids => sb.from("rates").select("room_type_id,period_id,occupancy,meal_plan,amount,on_request,rate_periods(date_from,date_to)").in("room_type_id", ids), roomTypeIds),
+    fetchInChunks(ids => sb.from("offers").select("contract_id,name,stay_from,stay_to,book_from,book_by,min_nights,benefit_type,benefit_value,benefit_text,combinable_with").in("contract_id", ids), contractIds),
+  ]);
+  const ratesByRoom = {}; rates.forEach(r => (ratesByRoom[r.room_type_id] = ratesByRoom[r.room_type_id] || []).push(r));
+  const offersByContract = {}; offers.forEach(o => (offersByContract[o.contract_id] = offersByContract[o.contract_id] || []).push(o));
+  const notesByHotel = {}; notes.forEach(n => (notesByHotel[n.hotel_id] = notesByHotel[n.hotel_id] || []).push(n));
+
+  const wb = XLSX.utils.book_new();
+  const usedSheetNames = new Set();
+  function sheetName(name) {
+    let base = name.replace(/[\\/?*[\]:]/g, " ").slice(0, 28).trim() || "Hotel";
+    let candidate = base, n = 2;
+    while (usedSheetNames.has(candidate.toLowerCase())) { candidate = `${base} (${n++})`; }
+    usedSheetNames.add(candidate.toLowerCase());
+    return candidate;
+  }
+
+  // Cover sheet: one row per hotel with lowest current price, for a quick overview.
+  const coverRows = hotelsInCountry.map(h => {
+    const hotelRoomTypeIds = (roomTypes || []).filter(r => r.hotel_id === h.id).map(r => r.id);
+    const priced = hotelRoomTypeIds.flatMap(id => ratesByRoom[id] || []).filter(r => r.amount != null);
+    const today = todayISO();
+    const current = priced.filter(r => !r.rate_periods || r.rate_periods.date_to >= today);
+    const usable = current.length ? current : priced;
+    const fromPrice = usable.length ? Math.min(...usable.map(r => r.amount)) : null;
+    return {
+      "Hotel": h.name, "Area": h.area || "", "Stars": h.stars_official ?? h.stars_ours ?? "",
+      "From price": fromPrice, "Currency": h.currency || "",
+    };
+  });
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(coverRows), "Overview");
+
+  // One sheet per hotel: rates table, offers, shared good-to-know notes.
+  hotelsInCountry.forEach(h => {
+    const hotelRoomTypes = roomTypes.filter(r => r.hotel_id === h.id).sort((a,b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+    const rateRows = [];
+    hotelRoomTypes.forEach(rt => {
+      (ratesByRoom[rt.id] || []).forEach(r => {
+        if (r.amount == null && !r.on_request) return;
+        rateRows.push({
+          "Room type": rt.name,
+          "Occupancy": EXPORT_OCC_LABELS[r.occupancy] || r.occupancy,
+          "Meal plan": r.meal_plan,
+          "Valid from": r.rate_periods?.date_from || "",
+          "Valid to": r.rate_periods?.date_to || "",
+          "Price": r.on_request ? "On request" : r.amount,
+          "Currency": h.currency || "",
+        });
+      });
+    });
+    rateRows.sort((a,b) => {
+      if (a["Room type"] !== b["Room type"]) return a["Room type"] < b["Room type"] ? -1 : 1;
+      if (a["Valid from"] !== b["Valid from"]) return a["Valid from"] < b["Valid from"] ? -1 : 1;
+      return 0;
+    });
+
+    const hotelContracts = contractsByHotel[h.id] || [];
+    const offerRows = [];
+    hotelContracts.forEach(c => {
+      (offersByContract[c.id] || []).forEach(o => {
+        offerRows.push({
+          "Offer": o.name,
+          "Stay period": [o.stay_from, o.stay_to].filter(Boolean).join(" - "),
+          "Book by": o.book_by || "",
+          "Min nights": o.min_nights ?? "",
+          "Benefit": o.benefit_text || (o.benefit_value != null ? `${o.benefit_type || ""} ${o.benefit_value}`.trim() : ""),
+          "Combinable with": (o.combinable_with || []).join(", "),
+        });
+      });
+    });
+
+    const noteRows = (notesByHotel[h.id] || []).map(n => ({
+      "Type": n.kind === "warning" ? "Important" : "Tip",
+      "Title": n.short_text,
+      "Details": n.long_text || "",
+      "Applies to": n.room_type_id ? (roomTypeById[n.room_type_id]?.name || "Specific room") : "Whole hotel",
+    }));
+
+    const aoa = [[h.name], [`${h.area || ""} ${h.currency ? "(" + h.currency + ")" : ""}`.trim()], []];
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    XLSX.utils.sheet_add_json(ws, rateRows, { origin: -1 });
+    if (offerRows.length) {
+      XLSX.utils.sheet_add_aoa(ws, [[], ["Offers"]], { origin: -1 });
+      XLSX.utils.sheet_add_json(ws, offerRows, { origin: -1 });
+    }
+    if (noteRows.length) {
+      XLSX.utils.sheet_add_aoa(ws, [[], ["Good to know"]], { origin: -1 });
+      XLSX.utils.sheet_add_json(ws, noteRows, { origin: -1 });
+    }
+    XLSX.utils.book_append_sheet(wb, ws, sheetName(h.name));
+  });
+
+  XLSX.writeFile(wb, `AET Pricelist - ${country} - ${todayISO()}.xlsx`);
+}
 
 document.getElementById("backBtn").addEventListener("click", () => {
   document.getElementById("detail").classList.remove("open");
