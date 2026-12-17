@@ -179,6 +179,14 @@ function fmtMoney(n, cur) {
 function todayISO() {
   return new Date().toISOString().slice(0,10);
 }
+function fmtOfferDate(iso) {
+  // "2027-04-01" -> "01 Apr 27" -- the date style used throughout the Offers cards.
+  if (!iso) return "";
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
+  if (!m) return iso;
+  const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  return `${m[3]} ${MON[parseInt(m[2],10)-1] || m[2]} ${m[1].slice(2)}`;
+}
 
 async function refreshAuthUI() {
   const { data: { session } } = await sb.auth.getSession();
@@ -321,9 +329,10 @@ async function openHotel(hotelId) {
   const contractIds = (contracts || []).map(c => c.id);
   const roomTypeIds = (roomTypes || []).map(r => r.id);
 
-  const [{ data: rates }, { data: rules }] = await Promise.all([
+  const [{ data: rates }, { data: rules }, { data: offers }] = await Promise.all([
     roomTypeIds.length ? sb.from("rates").select("id,room_type_id,period_id,occupancy,pax,meal_plan,amount,on_request,rate_periods(date_from,date_to)").in("room_type_id", roomTypeIds) : Promise.resolve({data:[]}),
     contractIds.length ? sb.from("rules").select("id,type,label,text,amount,amount_type,per,value_int,date_from,date_to,age_from,age_to,room_type_ids").in("contract_id", contractIds) : Promise.resolve({data:[]}),
+    contractIds.length ? sb.from("offers").select("id,contract_id,type,name,code,stay_from,stay_to,book_from,book_by,days_before_min,days_before_max,min_nights,max_nights,benefit_type,benefit_value,benefit_text,room_only,on_extra_bed,on_extra_person,on_meals,new_bookings_only,combinable_with,stacking,room_type_ids").in("contract_id", contractIds) : Promise.resolve({data:[]}),
   ]);
 
   const today = todayISO();
@@ -494,7 +503,83 @@ async function openHotel(hotelId) {
       </div>`;
   }
   const offerRules = generalRules.filter(r => r.label && r.label.startsWith(OFFER_PREFIX));
-  const promoBlock = offerRules.length ? `<div class="offers-grid">${offerRules.map(offerCardHtml).join("")}</div>` : "";
+
+  // Structured offers -- from the `offers` table (real date/number columns instead of the
+  // D:/V:/C: text convention above). This is the format going forward per Ricko's spec; the
+  // text-convention rules above are kept rendering too until every hotel is migrated.
+  // Several rows can share one `name` to represent tiers (e.g. "10% for Nov-Apr, 15% for
+  // May-Oct", or "10%/15%/20% by length of stay") -- grouped into a single card, one detail/
+  // validity line per tier. A room-restricted offer (room_type_ids set) still shows here
+  // (not split off to a per-room section) with an explicit "Applies to: <rooms>" line, so all
+  // of a hotel's offers stay in one place.
+  const roomTypeNameById = new Map((roomTypes || []).map(rt => [rt.id, rt.name]));
+  function offerTableCardHtml(name, group) {
+    const pcts = [...new Set(group.map(o => o.benefit_value).filter(v => v != null))];
+    const pctLabel = pcts.length === 1 ? `${pcts[0]}%`
+      : pcts.length > 1 ? `${Math.min(...pcts)}–${Math.max(...pcts)}%` : "";
+    const details = [];
+    group.forEach(o => {
+      const bits = [];
+      if (o.days_before_min != null) bits.push(`Book \u2265${o.days_before_min} days before arrival`);
+      if (o.min_nights != null || o.max_nights != null) {
+        bits.push(o.max_nights != null ? `Stay ${o.min_nights ?? 0}-${o.max_nights} nights` : `Stay ${o.min_nights}+ nights`);
+      }
+      const scope = [];
+      if (o.room_only) scope.push("room only");
+      if (o.on_extra_bed) scope.push("+ extra bed");
+      if (o.on_extra_person) scope.push("+ extra person");
+      if (o.on_meals) scope.push("+ meals");
+      if (scope.length) bits.push(scope.join(", "));
+      if (o.new_bookings_only) bits.push("new bookings only");
+      if (o.benefit_text) bits.push(o.benefit_text);
+      const pct = o.benefit_value != null ? `${o.benefit_value}%` : "";
+      const line = [pct, bits.join(", ")].filter(Boolean).join(" \u2014 ");
+      if (line) details.push(line);
+    });
+    // Two different validity windows can carry the identical wording (e.g. the same tier
+    // phrase repeated for two separate date ranges) -- the validity lines below already
+    // distinguish them, so don't show the same bullet twice.
+    const dedupedDetails = [...new Set(details)];
+    const anyRoomIds = group.find(o => o.room_type_ids && o.room_type_ids.length);
+    if (anyRoomIds) {
+      const names = [...new Set(group.flatMap(o => (o.room_type_ids || []).map(id => roomTypeNameById.get(id)).filter(Boolean)))];
+      if (names.length) dedupedDetails.push(`Applies to: ${names.join(", ")}`);
+    }
+    const validity = group.filter(o => o.stay_from || o.stay_to).map(o => {
+      const range = `Stay ${fmtOfferDate(o.stay_from)} -> ${fmtOfferDate(o.stay_to)}`;
+      return pcts.length > 1 && o.benefit_value != null ? `${range} (${o.benefit_value}%)` : range;
+    });
+    const bookBy = [...new Set(group.map(o => o.book_by).filter(Boolean))];
+    const combos = [...new Set(group.flatMap(o => o.combinable_with || []))];
+    // AET policy (set 17 Dec 2026): when two offers are combinable and the contract doesn't say
+    // how, always stack them sequentially (10% then 15% of the remainder = 23.5%), never add the
+    // percentages together (10%+15%=25%) -- additive always gives the guest more than intended,
+    // so sequential is the safe default. Only a contract that explicitly says "added together"
+    // should ever be marked stacking:'additive'.
+    const STACK_LABEL = { sequential: "Stacks one after another", additive: "Stacks added together" };
+    const stackingNote = combos.length ? (STACK_LABEL[group[0].stacking] || null) : null;
+    return `
+      <div class="offer-card">
+        <div class="offer-head"><div class="offer-title">${esc(name)}</div>${pctLabel ? `<div class="offer-pct">${esc(pctLabel)}</div>` : ""}</div>
+        ${dedupedDetails.length ? `<div class="offer-details">${dedupedDetails.map(d => `<div>${esc(d)}</div>`).join("")}</div>` : ""}
+        ${validity.length ? `<div class="offer-validity">${validity.map(v => `<div>${esc(v)}</div>`).join("")}</div>` : ""}
+        ${(bookBy.length || combos.length) ? `<div class="offer-tags">
+          ${bookBy.map(b => `<span class="offer-tag warn">Book by ${esc(fmtOfferDate(b))}</span>`).join("")}
+          ${combos.map(c => `<span class="offer-tag combinable">+ ${esc(c)}</span>`).join("")}
+          ${stackingNote ? `<span class="offer-tag warn">${esc(stackingNote)}</span>` : ""}
+        </div>` : ""}
+      </div>`;
+  }
+  const offersByName = new Map();
+  (offers || []).forEach(o => {
+    const key = o.name || o.type || "Offer";
+    if (!offersByName.has(key)) offersByName.set(key, []);
+    offersByName.get(key).push(o);
+  });
+  const offerTableCards = [...offersByName.entries()].map(([name, group]) => offerTableCardHtml(name, group));
+
+  const allOfferCards = [...offerRules.map(offerCardHtml), ...offerTableCards];
+  const promoBlock = allOfferCards.length ? `<div class="offers-grid">${allOfferCards.join("")}</div>` : "";
 
   // "Child Policy" -- a consolidated summary at the bottom (as in Ricko's design).
   // Room-level max occupancy is already shown under each room type above (occupancyDetailLine +
