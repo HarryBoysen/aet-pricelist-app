@@ -342,6 +342,7 @@ async function openHotel(hotelId) {
   });
 
   const OCC_LABELS = { single: "1 person", double: "2 people", triple: "3 people", quad: "4 people",
+    quint: "5 people", hex: "6 people",
     extra_bed_adult: "Extra bed (adult)", extra_bed_child: "Extra bed (child)", extra_person: "Extra person", per_unit: "Per room" };
   function occupancyLabel(r) {
     if (r.pax != null) return r.pax + " " + (r.pax === 1 ? "person" : "people");
