@@ -806,8 +806,29 @@ async function openHotel(hotelId) {
         </div>` : ""}
       </div>`;
   }
+  // An offer whose last bookable arrival date has already passed is dead weight on the page --
+  // the same principle already applied to prices (computeFromPrice below only counts current/
+  // future rate periods, never a stale expired one). A hard `book_by` deadline is the clearest
+  // signal; otherwise, for an offer that requires booking >= days_before_min days before arrival,
+  // the real cutoff is stay_to MINUS that lead time, not stay_to itself -- e.g. "book >=90 days
+  // before arrival, stay 1 Nov-22 Dec 2026" is already unbookable from ~23 Sep 2026 on, even
+  // though 22 Dec hasn't passed yet (found 17 Dec 2026: La Flora Khao Lak's Early Birds 10%,
+  // Nov-Dec 2026 window, had no matching contract clause and was already past this cutoff).
+  // An offer with no stay_to (open-ended/evergreen) is never auto-expired this way.
+  function addDaysISO(iso, days) {
+    const d = new Date(iso + "T00:00:00Z");
+    d.setUTCDate(d.getUTCDate() + days);
+    return d.toISOString().slice(0, 10);
+  }
+  function isOfferExpired(o) {
+    if (o.book_by) return o.book_by < today;
+    if (!o.stay_to) return false;
+    const cutoff = o.days_before_min != null ? addDaysISO(o.stay_to, -o.days_before_min) : o.stay_to;
+    return cutoff < today;
+  }
+  const activeOffers = (offers || []).filter(o => !isOfferExpired(o));
   const offersByName = new Map();
-  (offers || []).forEach(o => {
+  activeOffers.forEach(o => {
     const key = o.name || o.type || "Offer";
     if (!offersByName.has(key)) offersByName.set(key, []);
     offersByName.get(key).push(o);
