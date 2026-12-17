@@ -323,7 +323,10 @@ async function openHotel(hotelId) {
   const hotel = allHotels.find(h => h.id === hotelId);
   const [{ data: roomTypes }, { data: contracts }, { data: notes }] = await Promise.all([
     sb.from("room_types").select("id,name,sort_order,max_adults,max_children,max_persons,breakfast_for,extra_beds_max,notes").eq("hotel_id", hotelId).order("sort_order"),
-    sb.from("contracts").select("id").eq("hotel_id", hotelId),
+    // Only 'published' contracts are shown -- a 'draft' version (a price update awaiting
+    // Brian's approval) stays invisible to Unique Travel until it's flipped to 'published'
+    // and the old version is archived (superseded). Set 17 Dec 2026 per Ricko's review.
+    sb.from("contracts").select("id").eq("hotel_id", hotelId).eq("status", "published"),
     sb.from("hotel_notes").select("id,kind,short_text,long_text,visibility,owner_org,room_type_id,archived_at").eq("hotel_id", hotelId).is("archived_at", null),
   ]);
   const contractIds = (contracts || []).map(c => c.id);
