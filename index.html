@@ -947,8 +947,25 @@ async function openHotel(hotelId) {
   // Good to know also absorbs the GTK_PROMOTE_TYPES rules (min stay, no check-out, compulsory
   // meal, surcharge) straight from the `rules` table -- no per-hotel data move required.
   const RULE_NOTE_LABEL = { min_stay: "Minimum stay", no_checkout: "No check-out", compulsory_meal: "Compulsory meal", surcharge: "Surcharge" };
+  // An adult/child pair (e.g. "Compulsory Dinner" + "Compulsory Dinner (child 4-11 yrs)") is two
+  // rows purely because `rules` can only hold one amount per row -- confirmed with Harry 17 Dec
+  // 2026 they must always render stacked together, not wherever insertion order happens to put
+  // them. Sort by the label with any "(...)" age qualifier stripped, same date range, then by
+  // age_from (unset/adult first, then ascending) so the pair is always adjacent.
+  function gtkBaseLabel(r) {
+    return (r.label || RULE_NOTE_LABEL[r.type] || r.type || "").replace(/\s*\([^)]*\)\s*$/, "").trim();
+  }
   const ruleNotes = generalRules
     .filter(r => GTK_PROMOTE_TYPES.includes(r.type) && r.text && r.text.trim())
+    .slice()
+    .sort((a, b) => {
+      if (a.type !== b.type) return a.type < b.type ? -1 : 1;
+      const da = a.date_from || "", db = b.date_from || "";
+      if (da !== db) return da < db ? -1 : 1;
+      const la = gtkBaseLabel(a), lb = gtkBaseLabel(b);
+      if (la !== lb) return la < lb ? -1 : 1;
+      return (a.age_from ?? -1) - (b.age_from ?? -1);
+    })
     .map(r => ({ kind: "warning", short_text: r.label || RULE_NOTE_LABEL[r.type] || r.type, long_text: r.text, room_type_id: null, visibility: "shared" }));
   const allNotes = [...(notes || []), ...ruleNotes];
 
