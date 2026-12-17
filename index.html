@@ -955,7 +955,14 @@ async function openHotel(hotelId) {
   function gtkBaseLabel(r) {
     return (r.label || RULE_NOTE_LABEL[r.type] || r.type || "").replace(/\s*\([^)]*\)\s*$/, "").trim();
   }
-  const ruleNotes = generalRules
+  // Sourced from ALL rules, not just generalRules (hotel-wide ones) -- a surcharge/compulsory
+  // meal/etc. that only applies to some room types (room_type_ids set) still needs to surface
+  // somewhere, and the per-room sections below only ever show "other"-type notes, so a
+  // generalRules-only filter here would make a room-scoped GTK_PROMOTE_TYPES rule invisible on
+  // the whole page (found 17 Dec 2026 -- Aira Boutique Hoi An's peak-season surcharge rules,
+  // split out to Deluxe/Premier Deluxe/Suite vs. Family/Premier Family/Duplex Suite, had silently
+  // dropped off the page after being restructured out of a hotel-wide note into room-scoped rows).
+  const ruleNotes = (rules || [])
     .filter(r => GTK_PROMOTE_TYPES.includes(r.type) && r.text && r.text.trim())
     .slice()
     .sort((a, b) => {
