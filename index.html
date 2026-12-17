@@ -411,9 +411,13 @@ async function exportCountryToExcel(country) {
     const hotelRoomTypeIds = (roomTypes || []).filter(r => r.hotel_id === h.id).map(r => r.id);
     const priced = hotelRoomTypeIds.flatMap(id => ratesByRoom[id] || []).filter(r => r.amount != null);
     const today = todayISO();
+    // Only ever show a price from a period that hasn't fully ended yet. Previously this fell
+    // back to the expired rows when none were current, which silently showed a stale old price
+    // (e.g. Acoustic Hanoi's 2024/25 rates) as if it were today's price -- fixed 17 Dec 2026 per
+    // Ricko's review: a hotel with no current/future rate on file should read as unpriced, not
+    // as priced-but-outdated.
     const current = priced.filter(r => !r.rate_periods || r.rate_periods.date_to >= today);
-    const usable = current.length ? current : priced;
-    const fromPrice = usable.length ? Math.min(...usable.map(r => r.amount)) : null;
+    const fromPrice = current.length ? Math.min(...current.map(r => r.amount)) : null;
     return {
       "Hotel": h.name, "Area": h.area || "", "Stars": h.stars_official ?? h.stars_ours ?? "",
       "From price": fromPrice, "Currency": h.currency || "",
@@ -600,8 +604,9 @@ async function openHotel(hotelId) {
   // have 3+ occupancy tiers, e.g. 4/5/6 personer, instead of mislabeling a 3rd price).
   function roomRatesTable(rt, extraBedRules) {
     const rows = ratesByRoom[rt.id] || [];
-    const current = rows.filter(r => !r.rate_periods || r.rate_periods.date_to >= today);
-    const usable = current.length ? current : rows;
+    // No fallback to expired rows -- see the note by computeFromPrice(). If every period on file
+    // has already ended, this room reads as "Price to be confirmed", not as priced at an old rate.
+    const usable = rows.filter(r => !r.rate_periods || r.rate_periods.date_to >= today);
     const priced = usable.filter(r => r.amount != null);
     const maxCell = rt.max_persons ?? rt.max_adults ?? "–";
     if (!rows.length || (!priced.length && !usable.some(r => r.on_request))) {
@@ -866,9 +871,11 @@ async function openHotel(hotelId) {
   function computeFromPrice() {
     const priced = (rates || []).filter(r => r.amount != null);
     if (!priced.length) return null;
+    // See the matching note in exportCountryToExcel: no fallback to expired rows -- a hotel with
+    // nothing current/future on file shows no "from" price rather than a stale one.
     const current = priced.filter(r => !r.rate_periods || r.rate_periods.date_to >= today);
-    const usable = current.length ? current : priced;
-    return Math.min(...usable.map(r => r.amount));
+    if (!current.length) return null;
+    return Math.min(...current.map(r => r.amount));
   }
   const fromPrice = computeFromPrice();
 
