@@ -1,0 +1,1621 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AET Pricelist</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+  /* Look and layout follow Unique Travel's design (mockups Main.dc.html and KohChangKood.dc.html):
+     warm paper background, serif headings, tabular numbers, hotels unfold inside the list. */
+  :root {
+    --paper: #FAF6EE; --card: #FFFFFF; --ink: #241D14; --ink-2: #4E4433; --ink-3: #73654E;
+    --line: #E7DEC7; --line-2: #EFE8D6; --soft: #F3EDDC; --soft-2: #FBF8F1;
+    --accent: #A85221; --link: #28607A;
+    --green-bg: #DFEADD; --green: #245A2E; --yellow-bg: #FBF0C7; --yellow: #6B5711;
+    --red-bg: #F7DAD7; --red: #7A2A22; --blue-bg: #DCEAF0; --blue: #1B4558;
+    --serif: Fraunces, Georgia, serif; --sans: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: var(--sans); background: var(--paper); color: var(--ink); font-size: 14px; }
+  a { color: var(--link); }
+  a:hover { color: var(--blue); }
+  .hidden { display: none !important; }
+  .muted { color: var(--ink-3); font-size: 13px; }
+  .num { font-family: var(--mono); white-space: nowrap; }
+
+  header.top { padding: 12px 20px; border-bottom: 1px solid var(--line); display: flex; align-items: center;
+    justify-content: space-between; gap: 12px; flex-wrap: wrap; background: var(--card); }
+  header.top h1 { font-family: var(--serif); font-size: 20px; font-weight: 600; margin: 0; }
+  #authBox, #userBox, #recoverBox { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  input, select, textarea { font: inherit; font-size: 14px; padding: 8px 10px; border-radius: 8px; border: 1px solid #D8CBA9;
+    background: var(--card); color: var(--ink); min-height: 38px; }
+  textarea { width: 100%; }
+  button { font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; border-radius: 8px; min-height: 38px;
+    padding: 8px 14px; border: 1px solid var(--ink); background: var(--ink); color: var(--paper); }
+  button.secondary { background: var(--card); color: var(--ink); border-color: #D8CBA9; }
+  button:disabled { opacity: .55; cursor: default; }
+  #loginError, #recoverError { color: var(--red); font-size: 13px; }
+
+  main { max-width: 1240px; margin: 0 auto; padding: 18px 20px 60px; }
+
+  /* Country tabs, section tabs, destinations */
+  .countries { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--line); margin-bottom: 14px; }
+  .country-tab { background: none; border: none; border-bottom: 2px solid transparent; border-radius: 0; color: var(--ink-3);
+    font-family: var(--serif); font-size: 19px; font-weight: 600; padding: 6px 10px 8px; min-height: 0; }
+  .country-tab .n { font-family: var(--sans); font-size: 12px; font-weight: 500; color: var(--ink-3); margin-left: 4px; }
+  .country-tab.active { color: var(--ink); border-bottom-color: var(--accent); }
+  .row-tools { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+  .seg { display: inline-flex; border: 1px solid #D8CBA9; border-radius: 9px; overflow: hidden; background: var(--card); }
+  .seg button { border: none; border-radius: 0; background: none; color: var(--ink-2); min-height: 34px; padding: 6px 12px; font-weight: 600; }
+  .seg button.active { background: var(--ink); color: var(--paper); }
+  .seg button.soon { color: #B3A78F; cursor: default; }
+  .dests { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--card); color: var(--ink-2);
+    border-radius: 999px; padding: 5px 11px; font-size: 13px; font-weight: 500; min-height: 0; cursor: pointer; }
+  .chip .n { color: var(--ink-3); font-size: 12px; }
+  .chip.active { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+  .chip.active .n { color: #D8CBA9; }
+  .chip.off { opacity: .55; }
+  .toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+  .toolbar input[type=text] { flex: 1 1 260px; }
+  #listStatus { margin: 4px 0 10px; }
+
+  /* Hotel list */
+  .dest-head { display: flex; align-items: baseline; gap: 10px; margin: 22px 0 8px; }
+  .dest-head h2 { font-family: var(--serif); font-size: 22px; font-weight: 600; margin: 0; }
+  .hotel { background: var(--card); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 8px; overflow: hidden; }
+  .hotel.open { border-color: #CDBF9C; box-shadow: 0 4px 18px rgba(36,29,20,.07); }
+  .hrow { display: flex; gap: 14px; align-items: flex-start; padding: 12px 16px; cursor: pointer; }
+  .hrow:hover { background: var(--soft-2); }
+  .hrow .idx { font-family: var(--mono); color: var(--ink-3); font-size: 13px; min-width: 22px; padding-top: 2px; }
+  .hrow .main { flex: 1; min-width: 0; }
+  .hrow h3 { margin: 0; font-size: 15.5px; font-weight: 700; display: inline; }
+  .hrow .meta { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 4px; }
+  .hrow .side { text-align: right; min-width: 170px; }
+  .hrow .chev { color: var(--ink-3); font-size: 18px; padding-top: 1px; transition: transform .15s; }
+  .hotel.open .chev { transform: rotate(90deg); }
+  .pill { display: inline-block; font-size: 11.5px; font-weight: 700; border-radius: 999px; padding: 2px 9px; white-space: nowrap; }
+  .pill.g { background: var(--green-bg); color: var(--green); }
+  .pill.y { background: var(--yellow-bg); color: var(--yellow); }
+  .pill.r { background: var(--red-bg); color: var(--red); }
+  .pill.i { background: var(--blue-bg); color: var(--blue); }
+  .pill.s { background: var(--soft); color: var(--ink-2); }
+  .warnchip { display: inline-block; font-size: 12px; font-weight: 600; background: var(--yellow-bg); color: var(--yellow);
+    border-radius: 6px; padding: 2px 8px; }
+  .offerline { font-size: 12.5px; color: var(--ink-2); margin-top: 5px; }
+  .offerline b { color: var(--accent); }
+  .score { display: inline-block; font-size: 12px; color: var(--ink-2); margin-left: 8px; }
+  .score b { font-family: var(--mono); font-weight: 500; color: var(--ink); }
+  .fromprice { font-family: var(--mono); font-size: 15px; font-weight: 500; margin-top: 4px; }
+  .fromprice .u { font-family: var(--sans); font-size: 11.5px; color: var(--ink-3); display: block; }
+  .tbc { color: var(--red); font-weight: 600; font-size: 13px; }
+
+  /* Unfolded hotel card */
+  .hcard { border-top: 1px solid var(--line); padding: 4px 18px 20px; }
+  .qnav { display: flex; gap: 4px; flex-wrap: wrap; position: sticky; top: 0; background: var(--card); z-index: 2;
+    padding: 8px 0; border-bottom: 1px solid var(--line-2); margin-bottom: 4px; }
+  .qnav a { font-size: 13px; font-weight: 600; color: var(--ink-2); text-decoration: none; padding: 5px 10px; border-radius: 7px; }
+  .qnav a:hover { background: var(--soft); }
+  .sec { scroll-margin-top: 50px; margin-top: 18px; }
+  .sec > h4 { margin: 0 0 8px; font-size: 15px; font-weight: 700; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  .sec > h4 .muted { font-weight: 400; }
+  .lbl { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-3); font-weight: 600; margin: 0 0 4px; }
+  .pgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px 22px; }
+  .pgrid .full { grid-column: 1 / -1; }
+  .assess { background: var(--soft-2); border: 1px solid var(--line-2); border-radius: 9px; padding: 10px 12px; font-size: 13.5px; line-height: 1.5; }
+  .links { display: flex; gap: 8px; flex-wrap: wrap; }
+  .linkbtn { display: inline-block; font-size: 13px; padding: 6px 11px; border-radius: 8px; border: 1px solid var(--line);
+    background: var(--card); color: var(--ink); text-decoration: none; }
+  .linkbtn.disabled { opacity: .45; pointer-events: none; }
+  .tags { display: flex; gap: 6px; flex-wrap: wrap; }
+
+  .gtk { display: flex; gap: 10px; align-items: flex-start; padding: 9px 12px; border-bottom: 1px solid var(--line-2); }
+  .gtk:last-child { border-bottom: none; }
+  .gtk-ic { flex: 0 0 22px; height: 22px; border-radius: 999px; font-weight: 700; font-size: 12px; display: flex; align-items: center; justify-content: center; }
+  .gtk-ic.warning { background: var(--yellow-bg); color: var(--yellow); }
+  .gtk-ic.tip { background: var(--blue-bg); color: var(--blue); }
+  .gtk-b { flex: 1; min-width: 0; font-size: 13.5px; }
+  .gtk-m { font-size: 11.5px; color: var(--ink-3); margin-top: 2px; }
+  .box { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--card); }
+  .addnote { display: flex; gap: 8px; padding: 9px 12px; align-items: center; flex-wrap: wrap; background: var(--soft-2); border-top: 1px solid var(--line-2); }
+  .addnote textarea { flex: 1 1 320px; min-height: 40px; }
+
+  /* Rate matrix: rooms as rows, periods as columns */
+  .scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
+  table.rm { border-collapse: collapse; font-size: 13px; min-width: 100%; }
+  .rm th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .03em; color: var(--ink-3); font-weight: 600;
+    padding: 8px 10px; border-bottom: 1px solid var(--line); background: var(--soft-2); white-space: nowrap; vertical-align: bottom; }
+  .rm th.per { text-transform: none; letter-spacing: 0; font-size: 12px; color: var(--ink-2); }
+  .rm th.per .pl { display: block; font-size: 11px; color: var(--ink-3); font-weight: 500; }
+  .rm td { padding: 8px 10px; border-bottom: 1px solid var(--line-2); vertical-align: top; }
+  .rm tr:last-child td { border-bottom: none; }
+  .rm td.room { min-width: 210px; position: sticky; left: 0; background: var(--card); box-shadow: 1px 0 0 var(--line-2); }
+  .rm td.room b { font-weight: 600; }
+  .rm td.room .muted { font-size: 12px; margin-top: 2px; }
+  .rm td.p { font-family: var(--mono); white-space: nowrap; text-align: right; }
+  .rm td.p .alt { display: block; font-size: 11.5px; color: var(--ink-3); }
+  .rm td.p.flag { background: var(--yellow-bg); }
+  .rm td.p.past { color: var(--ink-3); }
+  .rm td.p .mp { font-family: var(--sans); font-size: 10.5px; font-weight: 700; color: var(--blue); margin-left: 4px; }
+  .rm td.ex { font-family: var(--mono); white-space: nowrap; color: var(--ink-2); text-align: right; }
+  .legend { font-size: 12px; color: var(--ink-3); margin-top: 6px; display: flex; gap: 14px; flex-wrap: wrap; }
+  .legend .sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; background: var(--yellow-bg); vertical-align: -2px; margin-right: 4px; border: 1px solid #E2CD84; }
+
+  /* Offers */
+  .offers { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 12px; }
+  .offer { border: 1px solid var(--line); border-radius: 10px; padding: 11px 13px; background: var(--card); }
+  .offer-h { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+  .offer-t { font-weight: 700; font-size: 13.5px; }
+  .offer-p { font-family: var(--mono); font-weight: 500; font-size: 15px; color: var(--accent); white-space: nowrap; }
+  .offer-d { font-size: 12.5px; color: var(--ink-2); margin-top: 5px; line-height: 1.45; }
+  .offer-v { font-size: 12px; color: var(--ink-3); margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--line); line-height: 1.5; }
+  .offer-tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 7px; }
+
+  table.plain { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .plain th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .03em; color: var(--ink-3); font-weight: 600;
+    padding: 7px 10px; border-bottom: 1px solid var(--line); background: var(--soft-2); }
+  .plain td { padding: 7px 10px; border-bottom: 1px solid var(--line-2); vertical-align: top; }
+  .plain tr:last-child td { border-bottom: none; }
+
+  /* Data quality page (AET only) */
+  #dqTable { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+  #dqTable th, #dqTable td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line-2); font-size: 13px; }
+
+  /* Matching the design mockups (Main.dc.html, KohChangKood.dc.html) */
+  .titlebar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+  .ctitle { font-family: var(--serif); font-size: 28px; font-weight: 600; margin: 0; }
+  .countries { border-bottom: none; gap: 6px; margin-bottom: 14px; }
+  .countries .country-tab { font-size: 15px; border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; background: var(--card); }
+  .countries .country-tab.active { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .countries .country-tab.active .n { color: #D8CBA9; }
+  .ptabs { display: flex; gap: 22px; border-bottom: 1px solid var(--line); margin: 4px 0 14px; flex-wrap: wrap; }
+  .ptab { font-size: 15px; font-weight: 600; color: var(--ink-2); padding: 8px 0; border-bottom: 2px solid transparent; }
+  .ptab.active { color: var(--ink); border-bottom-color: var(--accent); }
+  .ptab.soon { color: #B3A78F; }
+  .ptab .n { font-size: 12px; font-weight: 500; background: var(--soft); border-radius: 999px; padding: 1px 7px; margin-left: 4px; }
+  .showrow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+  .chip.st-first_choice { background: var(--green-bg); color: var(--green); border-color: #B9D3B6; font-weight: 600; }
+  .chip.st-alternative { background: var(--yellow-bg); color: var(--yellow); border-color: #E2CD84; font-weight: 600; }
+  .chip.st-not_set { background: var(--card); }
+  .chip.st-_hidden { border-style: dashed; }
+  .chip.off { background: var(--card); color: var(--ink-3); border-color: var(--line); font-weight: 500; opacity: 1; }
+  .dest-head { margin: 20px 0 8px; }
+  .dest-head h2 { font-family: var(--sans); font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); }
+  .hotel.open { border-left: 3px solid var(--accent); }
+  .hotel.open .hrow { background: #FFFDF8; border-bottom: 1px solid var(--line-2); }
+  .hrow .chev { flex: none; margin-top: 7px; }
+  .hrow h3 { font-family: var(--serif); font-size: 18px; font-weight: 600; }
+  .hotel.open .hrow h3 { font-size: 20px; }
+  .hrow .namerow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .hrow .area { font-size: 13.5px; color: var(--ink-2); margin-top: 3px; }
+  .opill { display: inline-block; font-size: 12.5px; font-weight: 700; border-radius: 6px; padding: 2px 8px; margin: 6px 6px 0 0; }
+  .opill.g { color: var(--green); background: var(--green-bg); }
+  .opill.r { color: var(--red); background: var(--red-bg); }
+  .sidebox { display: flex; gap: 18px; align-items: flex-start; justify-content: flex-end; }
+  .sc { text-align: center; }
+  .sc b { display: block; font-family: var(--mono); font-size: 16px; font-weight: 600; }
+  .sc span { font-size: 11px; color: var(--ink-3); }
+  .fp { text-align: right; font-family: var(--mono); font-size: 13px; color: var(--ink-3); }
+  .fp b { font-size: 16px; color: var(--ink); }
+  .fp span { font-size: 11px; display: block; }
+  .qnav { gap: 6px; border-bottom: none; padding: 12px 0 4px; }
+  .qnav a { border: 1px solid var(--line); background: var(--soft); border-radius: 999px; color: var(--ink); padding: 4px 11px; font-size: 12.5px; }
+  .sec { border-top: 1px dashed var(--line); padding-top: 14px; }
+  .sec:first-of-type { border-top: none; }
+  .p2 { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 18px 28px; }
+  .p2 > div > * + .lbl { margin-top: 12px; }
+  .cbq { background: var(--yellow-bg); border-radius: 8px; padding: 8px 12px; margin-top: 12px; }
+  .boxhead { display: flex; align-items: baseline; gap: 8px; padding: 9px 12px; background: var(--soft-2); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .rm th.per { text-align: right; text-transform: uppercase; letter-spacing: .03em; font-size: 11px; }
+  .rm td.mx { font-size: 12.5px; white-space: nowrap; }
+  .rm td.p .chk { display: block; font-family: var(--sans); font-size: 11px; color: var(--yellow); }
+  .offer-p { font-size: 18px; font-weight: 600; color: var(--green); }
+  .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .cgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; margin-bottom: 26px; }
+  .ccard { text-align: left; background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; min-height: 0; font-weight: 400; }
+  .ccard:hover { border-color: #CDBF9C; box-shadow: 0 4px 18px rgba(36,29,20,.07); }
+  .ccard h3 { font-family: var(--serif); font-size: 24px; font-weight: 600; margin: 0 0 6px; }
+  .ccard .stats { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 8px; }
+  .ccard .stats div { font-size: 12px; color: var(--ink-3); }
+  .ccard .stats b { display: block; font-family: var(--mono); font-size: 17px; font-weight: 600; color: var(--ink); }
+  .ccard .prods { font-size: 12.5px; color: var(--ink-3); margin-top: 10px; }
+  .unchecked { font-size: 12px; color: var(--ink-3); font-style: italic; }
+  .quote { background: var(--soft-2); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+  .qform { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 12px; }
+  .qform label { display: flex; flex-direction: column; gap: 4px; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-3); font-weight: 600; }
+  .qform select, .qform input { text-transform: none; letter-spacing: 0; font-weight: 400; }
+  .qres { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 14px; }
+  .qline { display: flex; justify-content: space-between; gap: 12px; padding: 8px 12px; border-bottom: 1px solid var(--line-2); font-size: 13.5px; }
+  .qline .num { font-size: 14px; }
+  .qtot { background: var(--soft); border-bottom: none; font-size: 15px; }
+  .qmsg { border-radius: 8px; padding: 8px 11px; font-size: 13px; margin-bottom: 6px; }
+  .qmsg.r { background: var(--red-bg); color: var(--red); }
+  .qmsg.y { background: var(--yellow-bg); color: #4A3D0C; }
+  .qmsg.g { background: var(--green-bg); color: var(--green); }
+  @media (max-width: 720px) {
+    .qres { grid-template-columns: 1fr; }
+    .p2, .two { grid-template-columns: 1fr; }
+    .sidebox { justify-content: flex-start; }
+    .hrow { flex-wrap: wrap; }
+    .hrow .side { text-align: left; min-width: 0; width: 100%; padding-left: 36px; }
+    .hcard { padding: 4px 12px 16px; }
+  }
+
+  /* ===== Exact values from the design mockups (Main.dc.html, KohChangKood.dc.html) ===== */
+  body { font-size: 14px; }
+  header.top { background: transparent; border-bottom: none; padding: 10px 24px 0; justify-content: flex-end; }
+  header.top input, header.top button { font-size: 13px; min-height: 0; padding: 6px 11px; }
+  header.top button.secondary, .pillbtn { border: 1px solid #D8CBA9; background: #FFFFFF; color: #73654E; border-radius: 999px; padding: 6px 13px; font-size: 12.5px; font-weight: 400; min-height: 0; }
+  main { max-width: 1180px; padding: 0 24px 64px; }
+  .dhead { padding: 20px 0 12px; border-bottom: 1px solid #E7DEC7; }
+  #countryHome .dhead { padding-bottom: 12px; margin-bottom: 18px; }
+  .dtitle { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .dtitle h1 { margin: 0; font-family: Fraunces, Georgia, serif; font-size: 26px; font-weight: 600; }
+  .dtitle .sub { font-size: 13px; color: #73654E; }
+  .countries { margin: 14px 0 0; }
+  .dtools { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 14px; }
+  .searchbox { flex: 1 1 240px; display: flex; align-items: center; gap: 8px; background: #FFFFFF; border: 1px solid #D8CBA9; border-radius: 9px; padding: 8px 12px; }
+  .searchbox input { border: 0; outline: 0; background: transparent; font: inherit; font-size: 14px; width: 100%; color: #241D14; padding: 0; min-height: 0; }
+  .dtools select { background: #FFFFFF; border: 1px solid #D8CBA9; border-radius: 9px; padding: 8px 10px; font: inherit; font-size: 14px; color: #241D14; min-height: 0; }
+  .ptabs { display: flex; gap: 22px; margin: 14px 0 0; flex-wrap: wrap; border-bottom: none; }
+  .ptab { padding: 9px 2px; font-size: 14.5px; font-weight: 600; color: #73654E; border-bottom: 2px solid transparent; }
+  .ptab.active { color: #241D14; border-bottom-color: #A85221; }
+  .ptab .n { font-family: "IBM Plex Mono", monospace; font-size: 11.5px; font-weight: 400; background: #F3EDDC; color: #73654E; border-radius: 999px; padding: 1px 7px; margin-left: 2px; }
+  .showrow { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 16px 0 6px; }
+  .showlbl { font-size: 13px; color: #73654E; margin-right: 4px; }
+  .showpast { font-size: 13px; color: #73654E; display: flex; align-items: center; gap: 6px; }
+  .showpast input { min-height: 0; }
+  #statusChips .chip { font: inherit; font-size: 13px; font-weight: 600; border-radius: 999px; padding: 5px 12px; min-height: 0; opacity: 1; }
+  #statusChips .chip.st-first_choice { border: 1px solid #2F6B3A; background: #DFEADD; color: #245A2E; }
+  #statusChips .chip.st-alternative { border: 1px solid #C89A1F; background: #FBF0C7; color: #6B5711; }
+  #statusChips .chip.st-not_set { border: 1px solid #D8CBA9; background: #FFFFFF; color: #4E4433; }
+  #statusChips .chip.st-_hidden, #statusChips .chip.off { border: 1px dashed #D8CBA9; background: transparent; color: #73654E; font-weight: 500; }
+  #listStatus { display: none; }
+  .dest-head { margin: 18px 0 10px; }
+  .dest-head h2 { font-family: Inter, system-ui, sans-serif; font-size: 15px; font-weight: 600; color: #73654E; text-transform: uppercase; letter-spacing: .04em; margin: 0; }
+  .dest-head .muted { display: none; }
+  .hotel { background: #FFFFFF; border: 1px solid #E7DEC7; border-radius: 12px; margin-bottom: 8px; box-shadow: none; }
+  .hotel.open { border-left: 3px solid #A85221; box-shadow: 0 1px 2px rgba(36,29,20,.06), 0 6px 18px -10px rgba(36,29,20,.18); margin-bottom: 12px; }
+  .hrow { align-items: center; gap: 12px; padding: 13px 16px; }
+  .hrow:hover { background: transparent; }
+  .hotel.open .hrow { align-items: flex-start; padding: 14px 16px; background: #FFFDF8; border-bottom: 1px solid #EFE8D6; }
+  .hrow .idx { font-family: "IBM Plex Mono", monospace; font-size: 12px; color: #73654E; min-width: 0; padding-top: 0; }
+  .hotel.open .hrow .idx { margin-top: 5px; }
+  .hrow .chev { margin-top: 0; }
+  .hotel.open .hrow .chev { margin-top: 5px; }
+  .hrow h3 { font-family: Fraunces, Georgia, serif; font-size: 17px; font-weight: 600; }
+  .hotel.open .hrow h3 { font-size: 20px; }
+  .hrow .area { font-size: 13px; color: #4E4433; margin-top: 2px; }
+  .hotel.open .hrow .area { font-size: 13.5px; margin-top: 4px; }
+  .pill { font-size: 11.5px; font-weight: 700; padding: 2px 9px; }
+  .pill.s { font-weight: 600; }
+  .opill { font-size: 12.5px; font-weight: 700; border-radius: 6px; padding: 2px 8px; margin: 8px 4px 0 0; }
+  .warnchip { font-size: 12px; font-weight: 600; border-radius: 6px; padding: 2px 8px; }
+  .hrow .side { min-width: 0; }
+  .closedside { font-family: "IBM Plex Mono", monospace; font-size: 13px; color: #73654E; white-space: nowrap; }
+  .hotel.open .closedside { display: none; }
+  .hotel:not(.open) .sidebox { display: none; }
+  .hotel:not(.open) .namerow .pill.s { display: none; }
+  .sc b { font-size: 16px; font-weight: 600; }
+  .sc span { font-size: 11px; color: #73654E; }
+  .fp { font-size: 13px; color: #73654E; }
+  .fp b { font-size: 16px; color: #241D14; }
+  .fp span { font-size: 11px; }
+  .hcard { border-top: none; padding: 0 16px 18px; }
+  .qnav { position: static; gap: 6px; padding: 12px 0 0; margin: 0; border: none; background: none; }
+  .qnav a { display: inline-block; font-size: 11.5px; padding: 2px 8px; border-radius: 999px; background: #F3EDDC; border: none; color: #241D14; font-weight: 600; text-decoration: none; }
+  .sec { margin: 22px 0 8px; padding-top: 16px; border-top: 1px dashed #E7DEC7; }
+  .sec:first-of-type { border-top: 0; padding-top: 6px; margin-top: 8px; }
+  .sec > h4 { margin: 0 0 8px; font-size: 15px; font-weight: 700; }
+  .sec > h4 .muted { font-size: 12.5px; color: #73654E; }
+  .lbl { font-size: 11px; letter-spacing: .04em; color: #73654E; font-weight: 600; margin: 0 0 4px; }
+  .p3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 24px; }
+  .p3 .span2 { grid-column: span 2; }
+  .p3 p.v { margin: 0; font-size: 14px; line-height: 1.55; }
+  .p3 .lbl + * { margin-bottom: 0; }
+  .p3 div > .lbl:not(:first-child) { margin-top: 10px; }
+  .linkbtn { font-size: 13px; font-weight: 600; border: 1px solid #D8CBA9; border-radius: 8px; padding: 5px 9px; color: #28607A; background: transparent; }
+  .box { border: 1px solid #E7DEC7; border-radius: 10px; }
+  .boxhead { background: #FBF8F1; border-bottom: 1px solid #E7DEC7; }
+  .gtk { border-bottom: 1px solid #EFE8D6; }
+  .gtk .pill { font-size: 11px; font-weight: 600; padding: 2px 8px; }
+  .addnote { background: transparent; border-top: none; }
+  .addnote input[type=text], .addnote textarea, .addnote select { font-size: 13.5px; border: 1px solid #D8CBA9; border-radius: 8px; padding: 8px 10px; min-height: 40px; background: #FFFFFF; }
+  .addnote button, .qform button { font-size: 13px; font-weight: 600; border: 1px solid #241D14; background: #241D14; color: #FAF6EE; border-radius: 8px; padding: 8px 14px; min-height: 40px; }
+  .scroll { border: 1px solid #E7DEC7; border-radius: 10px; }
+  table.rm, table.plain { font-size: 13px; }
+  .rm th, .plain th { font-size: 11px; letter-spacing: .03em; color: #73654E; font-weight: 600; padding: 8px 10px; border-bottom: 1px solid #E7DEC7; background: #FBF8F1; vertical-align: bottom; }
+  .rm td, .plain td { padding: 7px 10px; border-bottom: 1px solid #EFE8D6; }
+  .rm th.per { text-transform: uppercase; color: #73654E; font-weight: 600; font-size: 11px; font-family: Inter, system-ui, sans-serif; }
+  .rm td.room b { font-weight: 600; }
+  .rm td.room .muted { font-size: 12px; color: #73654E; margin-top: 0; }
+  .rm td.p, .rm td.ex { font-family: "IBM Plex Mono", monospace; text-align: right; color: #241D14; }
+  .rm td.p.flag { background: #FBF0C7; }
+  .rm td.mx { font-size: 12.5px; }
+  .legend { font-size: 12.5px; color: #73654E; }
+  .offers { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .offer { border: 1px solid #E7DEC7; border-radius: 10px; padding: 12px 14px; }
+  .offer-t { font-size: 14px; font-weight: 700; }
+  .offer-p { font-family: "IBM Plex Mono", monospace; font-size: 18px; font-weight: 600; color: #245A2E; }
+  .offer-d { font-size: 13px; line-height: 1.5; color: #241D14; margin-top: 6px; }
+  .offer-v { font-size: 12.5px; color: #4E4433; line-height: 1.5; margin-top: 6px; padding-top: 0; border-top: none; }
+  .offer-tags { margin-top: 6px; gap: 0; }
+  .offer-tags .pill { font-size: 11.5px; font-weight: 400; padding: 2px 8px; margin: 0 4px 4px 0; background: #F3EDDC; color: #241D14; }
+  .offer-tags .pill.r { background: #F7DAD7; color: #7A2A22; font-weight: 600; }
+  .p3 .chip { display: inline-block; font-size: 11.5px; padding: 2px 8px; border-radius: 999px; background: #F3EDDC; border: none; color: #241D14; margin: 0 4px 4px 0; cursor: default; }
+  .cbq { background: #FBF0C7; border-radius: 8px; padding: 8px 12px; margin-top: 12px; }
+  /* Quick quote, values from PriceCalc.dc.html */
+  .qhead { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  .qhead h2 { margin: 0; font-size: 16px; font-weight: 700; }
+  .qsub { font-size: 12.5px; color: #73654E; }
+  .qb { font: inherit; font-size: 13px; font-weight: 600; border: 1px solid #D8CBA9; background: #FFFFFF; color: #241D14; border-radius: 8px; padding: 8px 12px; min-height: 40px; }
+  .qgrid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .f { display: flex; flex-direction: column; gap: 5px; font-size: 12px; font-weight: 600; color: #4E4433; }
+  .f input:not([type=checkbox]), .f select { font: inherit; font-size: 14px; font-weight: 400; color: #241D14; background: #FFFFFF; border: 1px solid #D8CBA9; border-radius: 8px; padding: 8px 10px; min-height: 40px; box-sizing: border-box; width: 100%; }
+  .f input[type=checkbox] { min-height: 0; }
+  .qres { display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-start; }
+  .qlines { flex: 999 1 520px; min-width: 0; border: 1px solid #E7DEC7; border-radius: 10px; overflow: hidden; background: #FFFFFF; }
+  .qline { display: flex; justify-content: space-between; gap: 12px; padding: 9px 14px; border-bottom: 1px solid #EFE8D6; font-size: 13.5px; }
+  .qnote { font-size: 12px; color: #73654E; }
+  .qamt { font-family: "IBM Plex Mono", monospace; white-space: nowrap; }
+  .qtot { display: flex; justify-content: space-between; padding: 12px 14px; background: #F3EDDC; font-size: 16px; font-weight: 700; }
+  .qmsgs { flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+  .qmsg { border-radius: 10px; padding: 10px 12px; font-size: 13px; line-height: 1.45; margin: 0; }
+  .qmsg.g { background: #DFEADD; color: #245A2E; }
+  .qmsg.y { background: #FBF0C7; color: #4A3D0C; }
+  .qmsg.r { background: #F7DAD7; color: #7A2A22; }
+  .qnav a.act { background: #A85221; color: #FFFFFF; }
+  @media (max-width: 720px) { .qgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  /* The countries page is not in the mockups: it uses the mockup's hotel row style (white card, thin border, light serif name). */
+  .ccard { border: 1px solid #E7DEC7; border-radius: 12px; padding: 13px 16px; box-shadow: none; }
+  .ccard:hover { border-color: #D8CBA9; box-shadow: none; }
+  .ccard h3 { font-family: Fraunces, Georgia, serif; font-size: 19px; font-weight: 500; margin: 0 0 4px; }
+  .ccard .stats { gap: 6px 16px; margin-top: 4px; }
+  .ccard .stats div { font-size: 12px; color: #73654E; }
+  .ccard .stats b { display: inline; font-family: "IBM Plex Mono", monospace; font-size: 13px; font-weight: 400; color: #241D14; margin-right: 3px; }
+  .ccard .prods { font-size: 12px; color: #73654E; margin-top: 8px; }
+  #checkedBox .dest-head .muted { display: inline; font-size: 13px; text-transform: none; letter-spacing: 0; }
+  @media (max-width: 720px) { .p3 { grid-template-columns: 1fr; } .p3 .span2 { grid-column: auto; } .offers { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div id="authBox">
+    <input type="email" id="loginEmail" placeholder="email" aria-label="Email">
+    <input type="password" id="loginPassword" placeholder="password" aria-label="Password">
+    <button id="loginBtn">Log in</button>
+    <button class="secondary" id="forgotBtn" type="button">Forgot password?</button>
+    <span id="loginError"></span>
+  </div>
+  <div id="recoverBox" class="hidden">
+    <span class="muted">Choose a new password:</span>
+    <input type="password" id="newPassword" placeholder="new password" aria-label="New password">
+    <button id="setNewPasswordBtn">Save password</button>
+    <span id="recoverError"></span>
+  </div>
+  <div id="userBox" class="hidden">
+    <span class="muted" id="whoami"></span>
+    <button class="secondary hidden" id="dqBtn" type="button">Data quality</button>
+    <button class="secondary" id="logoutBtn">Log out</button>
+  </div>
+</header>
+
+<main>
+  <div id="countryHome" class="hidden">
+    <header class="dhead"><div class="dtitle"><h1>AET price list</h1><span class="sub">Choose a country</span></div></header>
+    <div class="cgrid" id="countryCards"></div>
+    <div id="checkedBox"></div>
+  </div>
+
+  <div id="hotelList" class="hidden">
+    <header class="dhead">
+      <div class="dtitle">
+        <button class="pillbtn" id="countriesBtn" type="button">&larr; Countries</button>
+        <h1 id="countryTitle">AET</h1>
+        <span class="sub">Hotels · Transport · Excursions</span>
+        <span style="flex:1"></span>
+        <button class="pillbtn hidden" id="exportBtn" type="button">Export to Excel</button>
+      </div>
+      <nav class="countries hidden" id="countryTabs" aria-label="Countries"></nav>
+      <div class="dtools">
+        <label class="searchbox"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#73654E" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          <input type="text" id="search" placeholder="Search for hotel in all countries…" aria-label="Search hotel"></label>
+        <select id="destSel" aria-label="Destination"></select>
+        <select id="sortSel" aria-label="Sort">
+          <option value="ours">Sort: our order</option>
+          <option value="price">Price low to high</option>
+          <option value="score">Booking score</option>
+        </select>
+      </div>
+      <nav class="ptabs" aria-label="Products">
+        <span class="ptab active">Hotels <span class="n" id="hotelCount"></span></span>
+        <span class="ptab" title="Coming when excursions are loaded">Excursions</span>
+        <span class="ptab" title="Coming when transfers are loaded">Transport</span>
+        <span class="ptab" title="Coming when transfers are loaded">Sea transfer</span>
+        <span class="ptab" title="Coming when transfers are loaded">Train</span>
+      </nav>
+    </header>
+    <div class="showrow">
+      <span class="showlbl">Show:</span>
+      <div class="tags" id="statusChips" aria-label="Status filter"></div>
+      <span style="flex:1"></span>
+      <label class="showpast"><input type="checkbox" id="showPast"> Show expired periods</label>
+    </div>
+    <div class="muted" id="listStatus">Log in to see hotels.</div>
+    <div id="grid"></div>
+  </div>
+
+  <div id="dataQuality" class="hidden">
+    <button class="secondary" id="dqBackBtn">&larr; Back to list</button>
+    <h2 style="margin:14px 0 4px; font-family: var(--serif);">Data quality warnings</h2>
+    <div class="muted" style="margin-bottom:10px;">
+      Internal only: flagged for a human glance, not necessarily wrong. Covers all hotels.
+    </div>
+    <div class="toolbar">
+      <input type="text" id="dqSearch" placeholder="Search hotel or room..." aria-label="Search warnings">
+      <select id="dqTypeFilter" aria-label="Warning type"><option value="">All warning types</option></select>
+    </div>
+    <div class="muted" id="dqStatus">Loading...</div>
+    <table id="dqTable">
+      <thead><tr><th>Hotel</th><th>Room</th><th>Type</th><th>Detail</th></tr></thead>
+      <tbody id="dqTableBody"></tbody>
+    </table>
+  </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script>
+const SUPABASE_URL = "https://llmkdvyacgnsmydmztle.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable__QPlYvGZ6QLZ-bBnRkT3zQ_7OWUaqwg";
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const AET_ORG_ID = "9b7c174e-1afb-4697-9cef-3aaa14f18408";
+
+// Display order of countries. Any country not listed comes after these, alphabetically.
+const COUNTRY_ORDER = ["Thailand", "Vietnam", "Cambodia", "Laos", "Indonesia", "Bali", "Sri Lanka"];
+// Status rank: first choice first. Anything that is not one of these three is treated as "Do not use" and hidden by default.
+const STATUS_RANK = { first_choice: 0, alternative: 1, not_set: 2 };
+const STATUS_LABEL = { first_choice: "First choice", alternative: "Alternative", not_set: "Not set", _hidden: "Do not use" };
+
+let allHotels = [];
+let myOrgIds = [];
+let dqWarnings = [];
+let publishedContractIds = new Set();
+let checkedHotels = new Set();
+let contractsByHotel = {};
+let offersByHotel = {};
+let notesByHotel = {};
+const priceCache = {};          // hotel_id -> {from: number|null, hasCurrent: bool}
+const loadedPriceCountries = new Set();
+
+const state = { country: "", dest: "", open: "", q: "", sort: "ours", showPast: false,
+  statuses: new Set(["first_choice", "alternative", "not_set"]) };
+
+// ---------- helpers ----------
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function fmtNum(n) { return n == null ? "–" : new Intl.NumberFormat("en-US", {maximumFractionDigits: 0}).format(n); }
+function fmtMoney(n, cur) { return n == null ? "–" : fmtNum(n) + " " + (cur || ""); }
+function todayISO() { return new Date().toISOString().slice(0, 10); }
+const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+function fmtDate(iso) {
+  // "2027-04-01" -> "01 Apr 27": the date style used everywhere in the app.
+  if (!iso) return "";
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
+  return m ? `${m[3]} ${MON[parseInt(m[2], 10) - 1]} ${m[1].slice(2)}` : iso;
+}
+const fmtOfferDate = fmtDate;
+function daysUntilFrom(from, to) { return Math.round((new Date(to + "T00:00:00Z") - new Date(from + "T00:00:00Z")) / 864e5); }
+function daysUntil(iso) { return Math.round((new Date(iso + "T00:00:00Z") - new Date(todayISO() + "T00:00:00Z")) / 864e5); }
+function statusKey(h) { return h.status in STATUS_RANK ? h.status : "_hidden"; }
+function countryOf(h) { return h.destinations?.countries?.name || "Other"; }
+function destOf(h) { return h.destinations?.name || "Other"; }
+function bookingScore(h) {
+  const s = (h.hotel_scores || []).find(x => x.source === "booking");
+  return s && s.score != null ? Number(s.score) : null;
+}
+
+// Supabase returns at most 1000 rows per request: page through bigger tables.
+async function fetchAll(buildQuery, pageSize = 1000) {
+  const out = [];
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await buildQuery().range(from, from + pageSize - 1);
+    if (error) throw new Error(error.message);
+    out.push(...(data || []));
+    if (!data || data.length < pageSize) break;
+  }
+  return out;
+}
+// A `.in(column, ids)` filter puts every id in the URL; chunk long id lists so the request stays small.
+async function fetchInChunks(buildQuery, ids, chunkSize = 50) {
+  const chunks = [];
+  for (let i = 0; i < ids.length; i += chunkSize) chunks.push(ids.slice(i, i + chunkSize));
+  const results = await Promise.all(chunks.map(buildQuery));
+  for (const r of results) if (r.error) throw new Error(r.error.message);
+  return results.flatMap(r => r.data || []);
+}
+// Same as fetchInChunks, but also pages inside each chunk (rates can exceed 1000 rows per chunk).
+async function fetchInChunksAll(buildQuery, ids, chunkSize = 40) {
+  const chunks = [];
+  for (let i = 0; i < ids.length; i += chunkSize) chunks.push(ids.slice(i, i + chunkSize));
+  const results = await Promise.all(chunks.map(c => fetchAll(() => buildQuery(c))));
+  return results.flat();
+}
+
+// ---------- auth ----------
+// Several auth events can fire close together on page load; run one refresh at a time.
+let refreshing = null;
+function refreshAuthUI() {
+  if (!refreshing) refreshing = doRefreshAuthUI().finally(() => { refreshing = null; });
+  return refreshing;
+}
+async function doRefreshAuthUI() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (session) {
+    document.getElementById("authBox").classList.add("hidden");
+    document.getElementById("userBox").classList.remove("hidden");
+    document.getElementById("whoami").textContent = session.user.email;
+    const { data: mems } = await sb.from("memberships").select("org_id").eq("user_id", session.user.id);
+    myOrgIds = (mems || []).map(m => m.org_id);
+    document.getElementById("dqBtn").classList.toggle("hidden", !myOrgIds.includes(AET_ORG_ID));
+    document.getElementById("listStatus").textContent = "Loading hotels...";
+    await loadHotels();
+  } else {
+    document.getElementById("authBox").classList.remove("hidden");
+    document.getElementById("userBox").classList.add("hidden");
+    document.getElementById("dqBtn").classList.add("hidden");
+    document.getElementById("listStatus").textContent = "Log in to see hotels.";
+    document.getElementById("countryHome").classList.add("hidden");
+    document.getElementById("hotelList").classList.remove("hidden");
+    document.getElementById("grid").innerHTML = "";
+    document.getElementById("countryTabs").innerHTML = "";
+    document.getElementById("destSel").innerHTML = "";
+  }
+}
+document.getElementById("loginBtn").addEventListener("click", async () => {
+  const email = document.getElementById("loginEmail").value.trim();
+  const password = document.getElementById("loginPassword").value;
+  document.getElementById("loginError").textContent = "";
+  const { error } = await sb.auth.signInWithPassword({ email, password });
+  if (error) { document.getElementById("loginError").textContent = error.message; return; }
+  // The SIGNED_IN event below loads the hotels.
+});
+document.getElementById("logoutBtn").addEventListener("click", async () => { await sb.auth.signOut(); });
+document.getElementById("forgotBtn").addEventListener("click", async () => {
+  const email = document.getElementById("loginEmail").value.trim();
+  if (!email) { document.getElementById("loginError").textContent = "Enter your email above first."; return; }
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: window.location.href.split("#")[0] });
+  document.getElementById("loginError").textContent = error ? error.message : "Email sent, check your inbox.";
+});
+document.getElementById("setNewPasswordBtn").addEventListener("click", async () => {
+  const password = document.getElementById("newPassword").value;
+  const { error } = await sb.auth.updateUser({ password });
+  if (error) { document.getElementById("recoverError").textContent = error.message; return; }
+  document.getElementById("recoverBox").classList.add("hidden");
+  await refreshAuthUI();
+});
+let signedInUser = null;
+sb.auth.onAuthStateChange((event, session) => {
+  if (event === "PASSWORD_RECOVERY") {
+    document.getElementById("authBox").classList.add("hidden");
+    document.getElementById("recoverBox").classList.remove("hidden");
+    return;
+  }
+  // Token refreshes also fire this event: only reload when the signed-in user actually changes,
+  // so an open hotel card is not closed in the middle of work.
+  const uid = session?.user?.id || null;
+  if (uid !== signedInUser) { signedInUser = uid; setTimeout(refreshAuthUI, 0); }
+});
+
+// ---------- URL state (#c=Thailand&d=Koh%20Chang&h=<hotel id>) so a hotel can be linked ----------
+function readHash() {
+  const p = new URLSearchParams(location.hash.slice(1));
+  state.country = p.get("c") || "";
+  state.dest = p.get("d") || "";
+  state.open = p.get("h") || "";
+}
+function writeHash() {
+  const p = new URLSearchParams();
+  // A link to an open hotel always carries that hotel's own country and destination, also when it was found by search.
+  const oh = state.open ? allHotels.find(h => h.id === state.open) : null;
+  const c = oh ? countryOf(oh) : state.country, d = oh ? (state.dest || state.q ? destOf(oh) : "") : state.dest;
+  if (c) p.set("c", c);
+  if (d) p.set("d", d);
+  if (state.open) p.set("h", state.open);
+  history.replaceState(null, "", "#" + p.toString());
+}
+
+// ---------- load ----------
+async function loadHotels() {
+  try {
+    const [hotels, contracts, notesRaw] = await Promise.all([
+      fetchAll(() => sb.from("hotels")
+        .select("id,name,area,currency,price_basis,stars_official,stars_ours,status,sort_order,assessment,suitable_for,not_suitable_for,check_before_quote,last_inspected_by,last_inspected_on,inspection_basis,stop_sale_risk,website,booking_url,tripadvisor_url,video_url,guide_url,updated_at,destinations(id,name,sort_order,countries(name)),hotel_scores(source,score,rank,rank_of,checked_on)")
+        .order("name")),
+      // Only published contracts are visible: a draft (a price update awaiting Brian's approval) stays hidden.
+      fetchAll(() => sb.from("contracts").select("id,hotel_id,season_label,valid_from,valid_to,status").eq("status", "published")),
+      fetchAll(() => sb.from("hotel_notes").select("id,hotel_id,kind,short_text,long_text,visibility,owner_org,room_type_id,valid_from,valid_to,archived_at").is("archived_at", null)),
+    ]);
+    allHotels = hotels;
+    publishedContractIds = new Set(contracts.map(c => c.id));
+    contractsByHotel = {};
+    contracts.forEach(c => (contractsByHotel[c.hotel_id] = contractsByHotel[c.hotel_id] || []).push(c));
+    const contractHotel = Object.fromEntries(contracts.map(c => [c.id, c.hotel_id]));
+    const offers = contracts.length ? await fetchInChunksAll(ids => sb.from("offers")
+      .select("id,contract_id,type,name,code,stay_from,stay_to,book_from,book_by,days_before_min,days_before_max,min_nights,max_nights,benefit_type,benefit_value,benefit_text,room_only,on_extra_bed,on_extra_person,on_meals,new_bookings_only,combinable_with,stacking,room_type_ids")
+      .in("contract_id", ids), contracts.map(c => c.id), 100) : [];
+    offersByHotel = {};
+    offers.forEach(o => { const h = contractHotel[o.contract_id]; (offersByHotel[h] = offersByHotel[h] || []).push(o); });
+    // 'internal' notes are only visible to the organisation that wrote them.
+    notesByHotel = {};
+    notesRaw.filter(n => n.visibility !== "internal" || myOrgIds.includes(n.owner_org))
+      .forEach(n => (notesByHotel[n.hotel_id] = notesByHotel[n.hotel_id] || []).push(n));
+  } catch (e) {
+    document.getElementById("listStatus").textContent = "Error: " + e.message;
+    return;
+  }
+  readHash();
+  const linked = state.open ? allHotels.find(h => h.id === state.open) : null;
+  if (linked) { state.country = countryOf(linked); if (state.dest) state.dest = destOf(linked); }
+  // Hotels whose published contract has a real season (not the 2020 to 2099 import placeholder) are checked by AET.
+  checkedHotels = new Set(Object.entries(contractsByHotel)
+    .filter(([, cs]) => cs.some(c => c.valid_to && c.valid_to < "2090-01-01" && c.valid_from > "2021-01-01")).map(([h]) => h));
+  if (state.country && !countryList().includes(state.country)) state.country = "";
+  showView();
+}
+// Front page with the countries when no country is chosen; the hotel list when one is.
+function showView() {
+  const home = !state.country && !state.open;
+  document.getElementById("countryHome").classList.toggle("hidden", !home);
+  document.getElementById("hotelList").classList.toggle("hidden", home);
+  if (home) renderHome(); else renderAll();
+}
+function renderHome() {
+  const cs = countryList();
+  document.getElementById("countryCards").innerHTML = cs.map(c => {
+    const hs = allHotels.filter(h => countryOf(h) === c && statusKey(h) !== "_hidden");
+    const dests = new Set(hs.map(destOf)).size;
+    const first = hs.filter(h => h.status === "first_choice").length;
+    const checked = hs.filter(h => checkedHotels.has(h.id)).length;
+    return `<button class="ccard" type="button" data-c="${esc(c)}"><h3>${esc(c)}</h3>
+      <div class="stats"><div><b>${hs.length}</b>hotels</div><div><b>${dests}</b>destinations</div><div><b>${first}</b>first choice</div><div><b>${checked}</b>checked by AET</div></div>
+      <div class="prods">Hotels · Excursions and transport coming</div></button>`;
+  }).join("");
+  document.querySelectorAll(".ccard").forEach(b => b.addEventListener("click", () => {
+    state.country = b.dataset.c; state.dest = ""; state.open = ""; writeHash(); showView(); window.scrollTo(0, 0);
+  }));
+  const checked = allHotels.filter(h => checkedHotels.has(h.id)).sort((a, b) => countryOf(a).localeCompare(countryOf(b)) || a.name.localeCompare(b.name));
+  document.getElementById("checkedBox").innerHTML = checked.length ? `<div class="dest-head"><h2>Checked by AET</h2><span class="muted">${checked.length} hotels with a checked 2026/27 contract. The rest are imported and waiting for AET's check.</span></div>
+    <div class="box"><table class="plain"><thead><tr><th>Hotel</th><th>Destination</th><th>Country</th><th>Status</th></tr></thead><tbody>${checked.map(h =>
+      `<tr><td><a href="#c=${encodeURIComponent(countryOf(h))}&h=${encodeURIComponent(h.id)}" data-open="${esc(h.id)}">${esc(h.name)}</a></td><td>${esc(destOf(h))}</td><td>${esc(countryOf(h))}</td><td>${statusPill(h)}</td></tr>`).join("")}</tbody></table></div>` : "";
+  document.querySelectorAll("#checkedBox a[data-open]").forEach(a => a.addEventListener("click", e => {
+    e.preventDefault();
+    const h = allHotels.find(x => x.id === a.dataset.open);
+    state.country = countryOf(h); state.dest = destOf(h); state.open = h.id; writeHash(); showView();
+  }));
+  document.getElementById("listStatus").textContent = "";
+}
+function countryList() {
+  const set = [...new Set(allHotels.map(countryOf))];
+  return set.sort((a, b) => {
+    const ia = COUNTRY_ORDER.indexOf(a), ib = COUNTRY_ORDER.indexOf(b);
+    if (ia !== -1 || ib !== -1) return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+    return a.localeCompare(b);
+  });
+}
+
+// From-prices for a whole country, loaded once per country in the background.
+async function loadPricesForCountry(country) {
+  if (loadedPriceCountries.has(country)) return;
+  loadedPriceCountries.add(country);
+  const hotels = allHotels.filter(h => countryOf(h) === country);
+  try {
+    const rooms = await fetchInChunksAll(ids => sb.from("room_types").select("id,hotel_id").in("hotel_id", ids), hotels.map(h => h.id), 60);
+    const hotelOfRoom = Object.fromEntries(rooms.map(r => [r.id, r.hotel_id]));
+    const rates = await fetchInChunksAll(ids => sb.from("rates")
+      .select("room_type_id,occupancy,amount,on_request,rate_periods(date_to,contract_id)")
+      .in("room_type_id", ids), rooms.map(r => r.id), 40);
+    const today = todayISO();
+    hotels.forEach(h => priceCache[h.id] = { from: null, hasCurrent: false });
+    rates.forEach(r => {
+      if (!r.rate_periods || !publishedContractIds.has(r.rate_periods.contract_id)) return;
+      if (r.rate_periods.date_to < today) return;
+      if (String(r.occupancy || "").startsWith("extra")) return;
+      const pc = priceCache[hotelOfRoom[r.room_type_id]];
+      if (!pc) return;
+      pc.hasCurrent = true;
+      if (r.amount != null && (pc.from == null || r.amount < pc.from)) pc.from = Number(r.amount);
+    });
+  } catch (e) {
+    console.warn("price load failed", e);
+  }
+  // Fill prices into the rows already on screen without closing an open hotel.
+  document.querySelectorAll(".hotel").forEach(el => {
+    const h = allHotels.find(x => x.id === el.dataset.id);
+    if (h && countryOf(h) === country) el.querySelector(".side").innerHTML = sideHtml(h);
+  });
+  if (state.sort === "price") renderList();
+}
+
+// ---------- list rendering ----------
+function updateHotelCount() {
+  document.getElementById("hotelCount").textContent = allHotels.filter(h => countryOf(h) === state.country && (!state.dest || destOf(h) === state.dest) && statusKey(h) !== "_hidden").length;
+}
+function renderAll() { renderCountryTabs(); renderDestChips(); updateHotelCount(); renderStatusChips(); renderList(); loadPricesForCountry(state.country); }
+
+function renderCountryTabs() {
+  const counts = {};
+  allHotels.forEach(h => { if (statusKey(h) !== "_hidden") counts[countryOf(h)] = (counts[countryOf(h)] || 0) + 1; });
+  document.getElementById("countryTitle").textContent = "AET " + state.country;
+  document.getElementById("countryTabs").innerHTML = countryList().map(c =>
+    `<button class="country-tab${c === state.country ? " active" : ""}" data-c="${esc(c)}" type="button">${esc(c)}<span class="n">${counts[c] || 0}</span></button>`).join("");
+  document.querySelectorAll(".country-tab").forEach(b => b.addEventListener("click", () => {
+    state.country = b.dataset.c; state.dest = ""; state.open = ""; state.q = "";
+    document.getElementById("search").value = "";
+    document.getElementById("countryTabs").classList.add("hidden");
+    document.getElementById("countriesBtn").setAttribute("aria-expanded", "false");
+    writeHash(); renderAll();
+  }));
+}
+document.getElementById("countriesBtn").addEventListener("click", () => {
+  state.country = ""; state.dest = ""; state.open = ""; state.q = "";
+  document.getElementById("search").value = "";
+  writeHash(); showView(); window.scrollTo(0, 0);
+});
+
+function destList(country) {
+  const m = new Map();
+  allHotels.filter(h => countryOf(h) === country).forEach(h => {
+    const d = destOf(h);
+    if (!m.has(d)) m.set(d, { name: d, sort: h.destinations?.sort_order ?? null, n: 0 });
+    if (statusKey(h) !== "_hidden") m.get(d).n++;
+  });
+  // Destinations follow a fixed travel order once destinations.sort_order exists; alphabetical until then.
+  return [...m.values()].sort((a, b) => (a.sort ?? 999) - (b.sort ?? 999) || a.name.localeCompare(b.name));
+}
+
+function renderDestChips() {
+  const ds = destList(state.country);
+  const total = ds.reduce((s, d) => s + d.n, 0);
+  document.getElementById("destSel").innerHTML =
+    `<option value="">All destinations (${total})</option>` +
+    ds.map(d => `<option value="${esc(d.name)}"${d.name === state.dest ? " selected" : ""}>${esc(d.name)} (${d.n})</option>`).join("");
+  document.getElementById("exportBtn").classList.toggle("hidden", !state.country);
+}
+document.getElementById("destSel").addEventListener("change", e => {
+  state.dest = e.target.value; state.open = ""; writeHash(); updateHotelCount(); renderStatusChips(); renderList();
+});
+
+function scopeHotels() {
+  // Searching looks across all countries; otherwise the selected country and destination.
+  if (state.q) return allHotels.filter(h => h.name.toLowerCase().includes(state.q));
+  return allHotels.filter(h => countryOf(h) === state.country && (!state.dest || destOf(h) === state.dest));
+}
+
+function renderStatusChips() {
+  const counts = {};
+  scopeHotels().forEach(h => counts[statusKey(h)] = (counts[statusKey(h)] || 0) + 1);
+  const keys = ["first_choice", "alternative", "not_set", "_hidden"];
+  document.getElementById("statusChips").innerHTML = keys.map(k =>
+    `<button class="chip st-${k}${state.statuses.has(k) ? "" : " off"}" data-s="${k}" type="button" aria-pressed="${state.statuses.has(k)}">${k === "_hidden" && !state.statuses.has(k) ? `Do not use (hidden${counts[k] ? ", " + counts[k] : ""})` : `${STATUS_LABEL[k]} · ${counts[k] || 0}`}</button>`).join("");
+  document.querySelectorAll("#statusChips .chip").forEach(b => b.addEventListener("click", () => {
+    const k = b.dataset.s;
+    state.statuses.has(k) ? state.statuses.delete(k) : state.statuses.add(k);
+    renderStatusChips(); renderList();
+  }));
+}
+
+function sortHotels(list) {
+  const by = state.sort;
+  return list.sort((a, b) => {
+    if (by === "price") {
+      const pa = priceCache[a.id]?.from ?? Infinity, pb = priceCache[b.id]?.from ?? Infinity;
+      if (pa !== pb) return pa - pb;
+    } else if (by === "score") {
+      const sa = bookingScore(a) ?? -1, sbb = bookingScore(b) ?? -1;
+      if (sa !== sbb) return sbb - sa;
+    } else {
+      const ra = STATUS_RANK[a.status] ?? 9, rb = STATUS_RANK[b.status] ?? 9;
+      if (ra !== rb) return ra - rb;
+      const oa = a.sort_order ?? 9999, ob = b.sort_order ?? 9999;
+      if (oa !== ob) return oa - ob;
+    }
+    return a.name.localeCompare(b.name);
+  });
+}
+
+// An offer is expired when its book-by date has passed, or, for "book N days before arrival" offers,
+// when stay_to minus N days has passed (Brian's rule from 17 Dec 2026). Open-ended offers never expire.
+function addDaysISO(iso, days) { const d = new Date(iso + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); }
+function isOfferExpired(o) {
+  const today = todayISO();
+  if (o.book_by) return o.book_by < today;
+  if (!o.stay_to) return false;
+  return (o.days_before_min != null ? addDaysISO(o.stay_to, -o.days_before_min) : o.stay_to) < today;
+}
+function activeOffers(hotelId) {
+  return (offersByHotel[hotelId] || []).filter(o => !isOfferExpired(o));
+}
+function offerGroups(offers) {
+  const m = new Map();
+  offers.forEach(o => { const k = o.name || o.type || "Offer"; if (!m.has(k)) m.set(k, []); m.get(k).push(o); });
+  return m;
+}
+function pctLabel(group) {
+  const p = [...new Set(group.map(o => o.benefit_value).filter(v => v != null).map(Number))];
+  if (!p.length) return "";
+  return p.length === 1 ? `${p[0]} %` : `${Math.min(...p)} to ${Math.max(...p)} %`;
+}
+function noteActive(n) {
+  const t = todayISO();
+  return (!n.valid_to || n.valid_to >= t);
+}
+
+function sideHtml(h) {
+  const pc = priceCache[h.id];
+  let price = `<div class="fp">loading...</div>`;
+  if (pc) price = pc.from != null
+    ? `<div class="fp">from <b>${esc(h.currency || "")} ${fmtNum(pc.from)}</b><span>per room / night</span></div>`
+    : `<div class="fp tbc">Price to be confirmed</div>`;
+  const bk = bookingScore(h);
+  return `<div class="closedside">${bk != null ? "Booking " + esc(bk) : ""}</div><div class="sidebox">${scoresStack(h)}${price}</div>`;
+}
+function scoresStack(h) {
+  return (h.hotel_scores || []).sort((a, b) => (a.source === "booking" ? 0 : 1) - (b.source === "booking" ? 0 : 1)).map(s => {
+    if (s.source === "booking" && s.score != null) return `<div class="sc"><b>${esc(s.score)}</b><span>Booking</span></div>`;
+    if (s.source === "tripadvisor" && s.rank != null) return `<div class="sc"><b>#${esc(s.rank)}</b><span>${s.rank_of ? "of " + fmtNum(s.rank_of) + " " : ""}Tripadvisor</span></div>`;
+    if (s.score != null) return `<div class="sc"><b>${esc(s.score)}</b><span>${esc(s.source === "tripadvisor" ? "Tripadvisor" : s.source)}</span></div>`;
+    return "";
+  }).join("");
+}
+function statusPill(h) {
+  const k = statusKey(h);
+  const cls = { first_choice: "g", alternative: "y", not_set: "s", _hidden: "r" }[k];
+  return `<span class="pill ${cls}">${STATUS_LABEL[k]}</span>`;
+}
+function starsText(h) { const s = h.stars_official ?? h.stars_ours; return s == null ? "" : `<span class="pill s">${esc(s)} stars</span>`; }
+
+function hotelRowHtml(h, idx) {
+  const offers = activeOffers(h.id);
+  const groups = offerGroups(offers);
+  // One green pill with all offers; an offer whose book-by date is within 30 days gets its own red pill.
+  const urgent = [...groups.entries()].filter(([, g]) => g.some(o => o.book_by && daysUntil(o.book_by) <= 30));
+  const calm = [...groups.entries()].filter(e => !urgent.includes(e));
+  const pills = (calm.length ? `<span class="opill g">Offers: ${calm.map(([n, g]) => `${esc(n)} ${pctLabel(g)}`).join(", ")}</span>` : "") +
+    urgent.map(([n, g]) => `<span class="opill r">${esc(n)} ${pctLabel(g)}, book by ${fmtDate(g.map(o => o.book_by).filter(Boolean).sort()[0]).slice(0, 6)}</span>`).join("") +
+    (h.stop_sale_risk ? `<span class="opill r">Can be on stop sale</span>` : "");
+  const warns = (notesByHotel[h.id] || []).filter(n => n.kind === "warning" && noteActive(n));
+  const warnLine = warns.length ? `<div class="meta">${warns.slice(0, 3).map(n => `<span class="warnchip">⚠ ${esc(n.short_text)}</span>`).join("")}${warns.length > 3 ? `<span class="muted">+${warns.length - 3}</span>` : ""}</div>` : "";
+  const area = h.area && h.area.trim().toLowerCase() !== destOf(h).toLowerCase() ? esc(h.area) + ", " : "";
+  // As in the design: the area only; destination and country are added when searching across countries.
+  const place = state.q ? `${area}${esc(destOf(h))}, ${esc(countryOf(h))}` : (h.area ? esc(h.area) : esc(destOf(h)));
+  return `<div class="hotel" data-id="${esc(h.id)}">
+    <div class="hrow" role="button" tabindex="0" aria-expanded="false">
+      <div class="idx">${idx}</div>
+      <svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#73654E" stroke-width="2" aria-hidden="true"><polyline points="9 6 15 12 9 18"></polyline></svg>
+      <div class="main">
+        <div class="namerow"><h3>${esc(h.name)}</h3>${statusPill(h)}${starsText(h)}</div>
+        <div class="area">${place}${checkedHotels.has(h.id) ? "" : ` <span class="unchecked">· imported, not checked by AET yet</span>`}</div>
+        ${pills ? `<div>${pills}</div>` : ""}${warnLine}
+      </div>
+      <div class="side">${sideHtml(h)}</div>
+    </div>
+    <div class="hcard hidden"></div>
+  </div>`;
+}
+
+function renderList() {
+  const list = scopeHotels().filter(h => state.statuses.has(statusKey(h)));
+  const grid = document.getElementById("grid");
+  const groups = new Map();
+  if (state.q || state.dest || state.sort !== "ours") groups.set("", sortHotels(list));
+  else {
+    destList(state.country).forEach(d => groups.set(d.name, []));
+    list.forEach(h => groups.get(destOf(h))?.push(h));
+    groups.forEach((v, k) => groups.set(k, sortHotels(v)));
+  }
+  let html = "";
+  groups.forEach((hs, name) => {
+    if (!hs.length) return;
+    if (name) html += `<div class="dest-head"><h2>${esc(name)}</h2><span class="muted">${hs.length} hotel${hs.length === 1 ? "" : "s"}</span></div>`;
+    else if (state.dest && !state.q) html += `<div class="dest-head"><h2>${esc(state.dest)}</h2><span class="muted">${hs.length} hotel${hs.length === 1 ? "" : "s"}</span></div>`;
+    html += hs.map((h, i) => hotelRowHtml(h, i + 1)).join("");
+  });
+  grid.innerHTML = html || `<div class="muted" style="padding:20px 0">No hotels match.</div>`;
+  document.getElementById("listStatus").textContent = state.q
+    ? `${list.length} hotel${list.length === 1 ? "" : "s"} matching "${state.q}"`
+    : `${list.length} hotel${list.length === 1 ? "" : "s"} shown`;
+  grid.querySelectorAll(".hrow").forEach(row => {
+    const id = row.parentElement.dataset.id;
+    row.addEventListener("click", () => toggleHotel(id));
+    row.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleHotel(id); } });
+  });
+  if (state.open) {
+    const el = grid.querySelector(`.hotel[data-id="${CSS.escape(state.open)}"]`);
+    if (el) toggleHotel(state.open, true); else { state.open = ""; writeHash(); }
+  }
+}
+
+document.getElementById("search").addEventListener("input", e => {
+  state.q = e.target.value.trim().toLowerCase(); state.open = "";
+  renderStatusChips(); renderList();
+  if (state.q) [...new Set(scopeHotels().map(countryOf))].forEach(loadPricesForCountry);
+});
+document.getElementById("sortSel").addEventListener("change", e => { state.sort = e.target.value; renderList(); });
+document.getElementById("showPast").addEventListener("change", e => {
+  state.showPast = e.target.checked;
+  if (state.open) toggleHotel(state.open, true);
+});
+
+async function toggleHotel(id, forceOpen = false) {
+  const grid = document.getElementById("grid");
+  const el = grid.querySelector(`.hotel[data-id="${CSS.escape(id)}"]`);
+  if (!el) return;
+  const isOpen = el.classList.contains("open");
+  grid.querySelectorAll(".hotel.open").forEach(o => {
+    if (o === el && forceOpen) return;
+    o.classList.remove("open"); o.querySelector(".hcard").classList.add("hidden");
+    o.querySelector(".hrow").setAttribute("aria-expanded", "false");
+  });
+  if (isOpen && !forceOpen) { state.open = ""; writeHash(); return; }
+  el.classList.add("open");
+  el.querySelector(".hrow").setAttribute("aria-expanded", "true");
+  const card = el.querySelector(".hcard");
+  card.classList.remove("hidden");
+  card.innerHTML = `<div class="muted" style="padding:14px 0">Loading...</div>`;
+  state.open = id; writeHash();
+  if (!forceOpen) el.scrollIntoView({ behavior: "smooth", block: "start" });
+  try { await renderHotelCard(id, card); }
+  catch (e) { card.innerHTML = `<div class="tbc" style="padding:14px 0">Error: ${esc(e.message)}</div>`; }
+}
+
+// ---------- Excel export per country (for partners such as DANexplore) ----------
+// Only customer-facing data: published contracts, offers and shared notes. Internal notes never leave the system.
+document.getElementById("exportBtn").addEventListener("click", async () => {
+  const country = state.country;
+  if (!country) return;
+  const btn = document.getElementById("exportBtn");
+  const originalLabel = btn.textContent;
+  btn.textContent = "Exporting..."; btn.disabled = true;
+  try { await exportCountryToExcel(country); }
+  catch (e) { alert("Export failed: " + e.message); }
+  finally { btn.textContent = originalLabel; btn.disabled = false; }
+});
+
+async function exportCountryToExcel(country) {
+  const EXPORT_OCC_LABELS = { single: "1 person", double: "2 people", triple: "3 people", quad: "4 people",
+    quint: "5 people", hex: "6 people", extra_bed_adult: "Extra bed (adult)", extra_bed_child: "Extra bed (child)",
+    extra_person: "Extra person", per_unit: "Per room" };
+  const hotelsInCountry = allHotels.filter(h => countryOf(h) === country && statusKey(h) !== "_hidden").sort((a, b) => a.name.localeCompare(b.name));
+  const hotelIds = hotelsInCountry.map(h => h.id);
+  if (!hotelIds.length) { alert("No hotels found for " + country); return; }
+
+  const [roomTypes, contracts, notes] = await Promise.all([
+    fetchInChunksAll(ids => sb.from("room_types").select("id,name,sort_order,hotel_id").in("hotel_id", ids), hotelIds),
+    fetchInChunksAll(ids => sb.from("contracts").select("id,hotel_id,season_label,valid_from,valid_to").in("hotel_id", ids).eq("status", "published"), hotelIds),
+    fetchInChunksAll(ids => sb.from("hotel_notes").select("hotel_id,kind,short_text,long_text,room_type_id").in("hotel_id", ids).eq("visibility", "shared").is("archived_at", null), hotelIds),
+  ]);
+  const roomTypeById = {}; roomTypes.forEach(r => roomTypeById[r.id] = r);
+  const contractIdSet = new Set(contracts.map(c => c.id));
+  const cByHotel = {}; contracts.forEach(c => (cByHotel[c.hotel_id] = cByHotel[c.hotel_id] || []).push(c));
+
+  const [rates, offers] = await Promise.all([
+    fetchInChunksAll(ids => sb.from("rates").select("room_type_id,period_id,occupancy,pax,meal_plan,amount,on_request,rate_periods(date_from,date_to,contract_id)").in("room_type_id", ids), roomTypes.map(r => r.id), 40),
+    fetchInChunksAll(ids => sb.from("offers").select("contract_id,name,stay_from,stay_to,book_from,book_by,min_nights,days_before_min,benefit_type,benefit_value,benefit_text,combinable_with").in("contract_id", ids), contracts.map(c => c.id)),
+  ]);
+  const ratesByRoom = {};
+  rates.filter(r => r.rate_periods && contractIdSet.has(r.rate_periods.contract_id))
+    .forEach(r => (ratesByRoom[r.room_type_id] = ratesByRoom[r.room_type_id] || []).push(r));
+  const offersByContract = {}; offers.forEach(o => (offersByContract[o.contract_id] = offersByContract[o.contract_id] || []).push(o));
+  const notesByH = {}; notes.forEach(n => (notesByH[n.hotel_id] = notesByH[n.hotel_id] || []).push(n));
+
+  const wb = XLSX.utils.book_new();
+  const usedSheetNames = new Set();
+  function sheetName(name) {
+    let base = name.replace(/[\\/?*[\]:]/g, " ").slice(0, 28).trim() || "Hotel";
+    let candidate = base, n = 2;
+    while (usedSheetNames.has(candidate.toLowerCase())) { candidate = `${base} (${n++})`; }
+    usedSheetNames.add(candidate.toLowerCase());
+    return candidate;
+  }
+  const today = todayISO();
+  const coverRows = hotelsInCountry.map(h => {
+    const priced = roomTypes.filter(r => r.hotel_id === h.id).flatMap(r => ratesByRoom[r.id] || [])
+      .filter(r => r.amount != null && !String(r.occupancy).startsWith("extra"));
+    const current = priced.filter(r => r.rate_periods.date_to >= today);
+    const fromPrice = current.length ? Math.min(...current.map(r => r.amount)) : null;
+    return { "Destination": destOf(h), "Hotel": h.name, "Area": h.area || "", "Stars": h.stars_official ?? h.stars_ours ?? "",
+      "From price": fromPrice ?? "To be confirmed", "Currency": h.currency || "" };
+  });
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(coverRows), "Overview");
+
+  hotelsInCountry.forEach(h => {
+    const hotelRoomTypes = roomTypes.filter(r => r.hotel_id === h.id).sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+    const rateRows = [];
+    hotelRoomTypes.forEach(rt => (ratesByRoom[rt.id] || []).forEach(r => {
+      if (r.amount == null && !r.on_request) return;
+      rateRows.push({
+        "Room type": rt.name,
+        "Occupancy": r.pax != null ? `${r.pax} ${r.pax === 1 ? "person" : "people"}` : (EXPORT_OCC_LABELS[r.occupancy] || r.occupancy),
+        "Meal plan": r.meal_plan,
+        "Valid from": fmtDate(r.rate_periods?.date_from), "Valid to": fmtDate(r.rate_periods?.date_to),
+        "_sort": r.rate_periods?.date_from || "",
+        "Price": r.on_request ? "On request" : r.amount, "Currency": h.currency || "",
+      });
+    }));
+    rateRows.sort((a, b) => a["Room type"] === b["Room type"] ? a._sort.localeCompare(b._sort) : 0);
+    rateRows.forEach(r => delete r._sort);
+    const offerRows = [];
+    (cByHotel[h.id] || []).forEach(c => (offersByContract[c.id] || []).forEach(o => offerRows.push({
+      "Offer": o.name,
+      "Stay period": [fmtDate(o.stay_from), fmtDate(o.stay_to)].filter(Boolean).join(" to "),
+      "Book by": fmtDate(o.book_by), "Days before arrival": o.days_before_min ?? "", "Min nights": o.min_nights ?? "",
+      "Benefit": o.benefit_text || (o.benefit_value != null ? `${o.benefit_value} %` : ""),
+      "Combinable with": (o.combinable_with || []).join(", "),
+    })));
+    const noteRows = (notesByH[h.id] || []).map(n => ({
+      "Type": n.kind === "warning" ? "Important" : "Tip", "Title": n.short_text, "Details": n.long_text || "",
+      "Applies to": n.room_type_id ? (roomTypeById[n.room_type_id]?.name || "Specific room") : "Whole hotel",
+    }));
+    const ws = XLSX.utils.aoa_to_sheet([[h.name], [`${destOf(h)}${h.area ? ", " + h.area : ""} ${h.currency ? "(" + h.currency + ")" : ""}`.trim()], []]);
+    XLSX.utils.sheet_add_json(ws, rateRows, { origin: -1 });
+    if (offerRows.length) { XLSX.utils.sheet_add_aoa(ws, [[], ["Offers"]], { origin: -1 }); XLSX.utils.sheet_add_json(ws, offerRows, { origin: -1 }); }
+    if (noteRows.length) { XLSX.utils.sheet_add_aoa(ws, [[], ["Good to know"]], { origin: -1 }); XLSX.utils.sheet_add_json(ws, noteRows, { origin: -1 }); }
+    XLSX.utils.book_append_sheet(wb, ws, sheetName(h.name));
+  });
+  XLSX.writeFile(wb, `AET Pricelist - ${country} - ${today}.xlsx`);
+}
+
+// ---------- Data quality (AET only), read from the v_data_quality_warnings view ----------
+async function openDataQuality() {
+  document.getElementById("hotelList").classList.add("hidden");
+  document.getElementById("dataQuality").classList.remove("hidden");
+  document.getElementById("dqStatus").textContent = "Loading...";
+  const { data, error } = await sb.from("v_data_quality_warnings")
+    .select("hotel_id,hotel_name,room_type_name,warning_type,severity,detail,sort_date")
+    .order("warning_type").order("hotel_name");
+  if (error) { document.getElementById("dqStatus").textContent = "Error: " + error.message; return; }
+  dqWarnings = data || [];
+  const types = [...new Set(dqWarnings.map(w => w.warning_type))].sort();
+  document.getElementById("dqTypeFilter").innerHTML = '<option value="">All warning types</option>'
+    + types.map(t => `<option value="${esc(t)}">${esc(t)} (${dqWarnings.filter(w => w.warning_type === t).length})</option>`).join("");
+  renderDqTable();
+}
+function renderDqTable() {
+  const q = document.getElementById("dqSearch").value.trim().toLowerCase();
+  const type = document.getElementById("dqTypeFilter").value;
+  const rows = dqWarnings.filter(w => (!type || w.warning_type === type) &&
+    (!q || (w.hotel_name || "").toLowerCase().includes(q) || (w.room_type_name || "").toLowerCase().includes(q)));
+  document.getElementById("dqStatus").textContent = `${rows.length} of ${dqWarnings.length} warnings`;
+  document.getElementById("dqTableBody").innerHTML = rows.map(w => `<tr><td>${esc(w.hotel_name)}</td><td>${esc(w.room_type_name || "–")}</td><td>${esc(w.warning_type)}</td><td>${esc(w.detail)}</td></tr>`).join("");
+}
+document.getElementById("dqBtn").addEventListener("click", openDataQuality);
+document.getElementById("dqBackBtn").addEventListener("click", () => {
+  document.getElementById("dataQuality").classList.add("hidden");
+  document.getElementById("hotelList").classList.remove("hidden");
+});
+document.getElementById("dqSearch").addEventListener("input", renderDqTable);
+document.getElementById("dqTypeFilter").addEventListener("change", renderDqTable);
+
+// ---------- Hotel card (unfolds inside the list) ----------
+async function renderHotelCard(hotelId, content) {
+  const hotel = allHotels.find(h => h.id === hotelId);
+  const contractIds = (contractsByHotel[hotelId] || []).map(c => c.id);
+  const { data: roomTypes, error: rtErr } = await sb.from("room_types")
+    .select("id,name,sort_order,beds,size_m2,room_count,max_adults,max_children,max_persons,breakfast_for,extra_beds_max,notes,active")
+    .eq("hotel_id", hotelId).order("sort_order");
+  if (rtErr) throw new Error(rtErr.message);
+  const roomTypeIds = (roomTypes || []).map(r => r.id);
+  const [rates, rules] = await Promise.all([
+    roomTypeIds.length ? fetchAll(() => sb.from("rates").select("id,room_type_id,period_id,occupancy,pax,meal_plan,amount,on_request,rate_periods(date_from,date_to,label,weekdays,contract_id)").in("room_type_id", roomTypeIds)) : [],
+    contractIds.length ? fetchAll(() => sb.from("rules").select("id,type,label,text,amount,amount_type,per,value_int,date_from,date_to,age_from,age_to,room_type_ids").in("contract_id", contractIds)) : [],
+  ]);
+  const notes = notesByHotel[hotelId] || [];
+  const offers = offersByHotel[hotelId] || [];
+  const today = todayISO();
+  const cur = hotel.currency || "";
+  const roomName = new Map((roomTypes || []).map(rt => [rt.id, rt.name]));
+  // Rates of draft contracts are never shown.
+  const liveRates = rates.filter(r => r.rate_periods && publishedContractIds.has(r.rate_periods.contract_id));
+  const ratesByRoom = {};
+  liveRates.forEach(r => (ratesByRoom[r.room_type_id] = ratesByRoom[r.room_type_id] || []).push(r));
+  const generalRules = rules.filter(ru => !(ru.room_type_ids && ru.room_type_ids.length));
+  const OFFER_PREFIX = "Offer: ", CHILDNOTE_PREFIX = "ChildNote: ";
+  const GTK_PROMOTE_TYPES = ["min_stay", "no_checkout", "compulsory_meal", "surcharge"];
+
+  // ---- Profile ----
+  function asList(v) { return Array.isArray(v) ? v : (v ? String(v).split(/[,;\n]/).map(s => s.trim()).filter(Boolean) : []); }
+  // The free-text assessment, minus blocks that are already shown as structured data (occupancy, child policy).
+  function assessmentHtml() {
+    if (!hotel.assessment) return `<div class="muted">No assessment yet. Unique Travel fills this in.</div>`;
+    const hasOcc = (roomTypes || []).some(rt => rt.max_persons != null || rt.max_adults != null);
+    const hasChild = rules.some(ru => (ru.type === "extra_bed" || ru.type === "child_price") && (ru.age_from != null || ru.age_to != null));
+    let hiding = false;
+    const blocks = hotel.assessment.split("\n\n").filter(block => {
+      const heading = block.split("\n")[0].trim().toLowerCase();
+      if ((hasOcc && heading.includes("occupancy")) || (hasChild && (heading.includes("child policy") || heading.includes("extra bed")))) { hiding = true; return false; }
+      if (hiding && heading.endsWith(":")) return false;
+      hiding = false; return true;
+    });
+    if (!blocks.length) return `<div class="muted">No assessment yet. Unique Travel fills this in.</div>`;
+    return `<div class="v" style="font-size:14px;line-height:1.55">${blocks.map(b => { const l = b.split("\n");
+      return "<b>" + esc(l[0]) + "</b>" + (l.length > 1 ? "<br>" + esc(l.slice(1).join("\n")).replace(/\n/g, "<br>") : ""); }).join("<hr style='border:none;border-top:1px solid var(--line-2);margin:8px 0'>")}</div>`;
+  }
+  const links = [["Website", hotel.website], ["Booking", hotel.booking_url], ["Tripadvisor", hotel.tripadvisor_url], ["Full hotel guide", hotel.guide_url]]
+    .map(([l, u]) => u ? `<a class="linkbtn" href="${esc(u)}" target="_blank" rel="noopener">${esc(l)} ↗</a>` : (l === "Full hotel guide" ? "" : `<span class="linkbtn disabled">${esc(l)} ↗</span>`)).join("");
+  const scoreRows = (hotel.hotel_scores || []).map(s => {
+    const v = s.source === "tripadvisor" && s.rank != null ? `#${s.rank}${s.rank_of ? " of " + fmtNum(s.rank_of) : ""}` : (s.score ?? "–");
+    return `<div>${esc(s.source === "booking" ? "Booking" : s.source === "tripadvisor" ? "Tripadvisor" : s.source)} <b class="num">${esc(v)}</b>${s.checked_on ? ` <span class="muted">checked ${fmtDate(s.checked_on)}</span>` : ""}</div>`;
+  }).join("") || `<div class="muted">No scores yet.</div>`;
+  const suits = asList(hotel.suitable_for), notSuits = asList(hotel.not_suitable_for);
+  const contracts = contractsByHotel[hotelId] || [];
+  const scoresChecked = [...new Set((hotel.hotel_scores || []).map(x => x.checked_on).filter(Boolean))].sort().pop();
+  const profileHtml = `<div class="p3">
+    <div class="span2">
+      <p class="lbl">Our assessment</p>${hotel.assessment ? assessmentHtml() : `<p class="v muted">No assessment yet. Unique Travel fills this in.</p>`}
+      ${notSuits.length ? `<p class="v" style="margin-top:6px;color:#7A2A22;font-size:13.5px">Not suitable for: ${esc(notSuits.join(", "))}</p>` : ""}
+      ${hotel.guide_url ? `<p class="v" style="margin-top:8px;font-size:13px"><a href="${esc(hotel.guide_url)}" target="_blank" rel="noopener" style="font-weight:600">Online hotel report ↗</a></p>` : ""}
+      ${suits.length ? `<p class="lbl">Suitable for</p><div>${suits.map(x => `<span class="chip">${esc(x)}</span>`).join("")}</div>` : ""}
+      ${hotel.check_before_quote ? `<div class="cbq"><p class="lbl" style="color:#6B5711">Check before quote</p><p class="v">${esc(hotel.check_before_quote)}</p></div>` : ""}
+    </div>
+    <div>
+      <p class="lbl">Our stars · official</p><p class="v">${[hotel.stars_ours != null ? esc(hotel.stars_ours) : "", hotel.stars_official != null ? "official " + esc(hotel.stars_official) : ""].filter(Boolean).join(" · ") || "–"}</p>
+      <p class="lbl">Links</p><div class="links" style="gap:6px">${links.replace(/<a class="linkbtn" href="[^"]*" target="_blank" rel="noopener">Full hotel guide ↗<\/a>/, "")}</div>
+      <p class="lbl">Last inspected · basis</p><p class="v">${hotel.last_inspected_by || hotel.last_inspected_on ? `${esc(hotel.last_inspected_by || "")}${hotel.last_inspected_on ? ", " + fmtDate(hotel.last_inspected_on) : ""}${hotel.inspection_basis ? " · " + esc(hotel.inspection_basis) : ""}` : `<span class="muted">Not filled in yet</span>`}</p>
+      <p class="lbl">Contract · scores checked</p><p class="v" style="font-size:13px">${contracts.map(c => `${esc(c.season_label || "")} ${fmtDate(c.valid_from)} to ${fmtDate(c.valid_to)}`).join("<br>") || "–"}${scoresChecked ? ` · ${fmtDate(scoresChecked)}` : ""}</p>
+    </div>
+  </div>`;
+
+  // ---- Good to know (notes + hotel-wide rules such as minimum stay and compulsory dinners) ----
+  const RULE_NOTE_LABEL = { min_stay: "Minimum stay", no_checkout: "No check-out", compulsory_meal: "Compulsory meal", surcharge: "Surcharge" };
+  // A contract rule can be split into many structured lines (one per period or room group). Good to know shows
+  // ONE short card per rule type with its dates; the full lines are in the Rules table further down.
+  const gtkTypeRules = rules.filter(r => GTK_PROMOTE_TYPES.includes(r.type) && (!r.date_to || r.date_to >= today));
+  const ruleNotes = GTK_PROMOTE_TYPES.map(type => {
+    const list = gtkTypeRules.filter(r => r.type === type);
+    if (!list.length) return null;
+    const dates = [...new Set(list.map(r => r.date_from ? `${fmtDate(r.date_from)}${r.date_to && r.date_to !== r.date_from ? " to " + fmtDate(r.date_to) : ""}` : "").filter(Boolean))];
+    const single = list.length === 1 ? list[0] : null;
+    return { kind: "warning", short_text: single?.label || RULE_NOTE_LABEL[type],
+      long_text: single ? (single.text || "") : `${list.length} lines${dates.length ? ": " + dates.slice(0, 4).join(", ") + (dates.length > 4 ? " ..." : "") : ""}. See Rules below.`,
+      room_type_id: null, visibility: "shared", scope: single && dates.length ? dates[0] : "" };
+  }).filter(Boolean);
+  const allNotes = [...notes.filter(noteActive), ...ruleNotes].sort((a, b) => (a.kind === "warning" ? 0 : 1) - (b.kind === "warning" ? 0 : 1));
+  const orgName = id => id === AET_ORG_ID ? "AET" : (id ? "Unique Travel" : "AET, from contract");
+  const gtkRows = allNotes.map(n => `<div class="gtk">
+      <div class="gtk-ic ${n.kind === "warning" ? "warning" : "tip"}" aria-hidden="true">${n.kind === "warning" ? "!" : "i"}</div>
+      <div class="gtk-b"><b>${esc(n.short_text)}.</b> ${n.long_text ? esc(n.long_text) : ""}
+        <div class="gtk-m">${n.room_type_id ? esc(roomName.get(n.room_type_id) || "Specific room") : "Whole hotel"}${n.scope ? " · " + esc(n.scope) : ""}${n.valid_from || n.valid_to ? ` · ${fmtDate(n.valid_from) || "now"} to ${fmtDate(n.valid_to) || "open"}` : ""} · ${esc(orgName(n.owner_org))}</div></div>
+      <span class="pill ${n.visibility === "internal" ? "s" : "g"}">${n.visibility === "internal" ? "Only " + (n.owner_org === AET_ORG_ID ? "AET" : "Unique Travel") : (myOrgIds.includes(AET_ORG_ID) ? "Shared with Unique Travel" : "Shared with AET")}</span>
+    </div>`).join("") || `<div class="gtk"><div class="muted">No notes yet.</div></div>`;
+  const gtkHtml = `<div class="box"><div class="boxhead"><b style="font-size:14px">Good to know</b><span class="muted" style="font-size:12px">short notes for sellers · warnings are also shown on the folded card</span></div>${gtkRows}
+    <div class="addnote">
+      <input type="text" id="newNoteText" placeholder="Write a short note, e.g. No pool, or Low tide in the afternoon Nov to Apr" aria-label="New note" style="flex:1 1 320px">
+      <select id="newNoteKind" aria-label="Note type"><option value="warning">Warning</option><option value="tip">Tip</option></select>
+      <select id="newNoteRoom" aria-label="Applies to"><option value="">Whole hotel</option>${(roomTypes || []).map(rt => `<option value="${esc(rt.id)}">${esc(rt.name)}</option>`).join("")}</select>
+      <label class="muted"><input type="checkbox" id="newNoteShared" style="min-height:0"> Share with all partners</label>
+      <button id="addNoteBtn" type="button">Add note</button>
+    </div></div>`;
+
+  // ---- Rates: one matrix, rooms as rows, periods as columns ----
+  const OCC_ORDER = { single: 1, double: 2, triple: 3, quad: 4, quint: 5, hex: 6, per_unit: 7 };
+  function occText(r) {
+    if (r.occupancy === "per_unit") return r.pax != null ? `per room, ${r.pax} people` : "per room";
+    if (r.pax != null) return `${r.pax}p`;
+    return { single: "1p", double: "2p", triple: "3p", quad: "4p", quint: "5p", hex: "6p" }[r.occupancy] || r.occupancy;
+  }
+  const periodMap = new Map();
+  liveRates.forEach(r => {
+    const p = r.rate_periods; if (!p) return;
+    const key = `${p.date_from}|${p.date_to}|${p.weekdays ?? 127}|${p.label || ""}`;
+    if (!periodMap.has(key)) periodMap.set(key, { key, from: p.date_from, to: p.date_to, label: p.weekdays != null && p.weekdays !== 127 ? (p.label || "some weekdays") : "", past: p.date_to < today });
+  });
+  // Imported placeholder periods (2020 to 2099) are not a season: their rates ("on request") show in every column instead.
+  const isAnyDate = p => (p.to || "") >= "2090-01-01";
+  const allPeriods = [...periodMap.values()].filter(p => !isAnyDate(p)).sort((a, b) => (a.from || "").localeCompare(b.from || ""));
+  const currentPeriods = allPeriods.filter(p => !p.past);
+  const periods = state.showPast ? allPeriods : currentPeriods;
+  const pastCount = allPeriods.length - currentPeriods.length;
+  const pkey = r => { const p = r.rate_periods; return `${p.date_from}|${p.date_to}|${p.weekdays ?? 127}|${p.label || ""}`; };
+
+  function extraBedFor(rt) {
+    // Adult extra bed: a room rule (extra_bed without an age range) or an extra_bed_adult rate.
+    const ruleAmts = rules.filter(ru => ru.type === "extra_bed" && ru.amount != null && ru.age_from == null && ru.age_to == null &&
+      (!(ru.room_type_ids && ru.room_type_ids.length) || ru.room_type_ids.includes(rt.id))).map(ru => Number(ru.amount));
+    const rateAmts = (ratesByRoom[rt.id] || []).filter(r => r.occupancy === "extra_bed_adult" && r.amount != null && r.rate_periods.date_to >= today).map(r => Number(r.amount));
+    const all = [...new Set([...ruleAmts, ...rateAmts])];
+    if (!all.length) return "–";
+    return all.length === 1 ? fmtNum(all[0]) : `${fmtNum(Math.min(...all))} to ${fmtNum(Math.max(...all))}`;
+  }
+  function roomInfo(rt) {
+    const parts = [];
+    if (rt.max_adults != null) {
+      if (rt.max_children) {
+        const comboAdults = Math.max((rt.max_persons ?? rt.max_adults) - rt.max_children, 0);
+        parts.push(comboAdults === rt.max_adults ? `${comboAdults} adults + ${rt.max_children} child` : `${rt.max_adults} adults or ${comboAdults} adults + ${rt.max_children} child`);
+      } else parts.push(`${rt.max_adults} adults`);
+    } else if (rt.max_persons != null) parts.push(`max ${rt.max_persons} people`);
+    if (rt.extra_beds_max) parts.push(`${rt.extra_beds_max} extra bed${rt.extra_beds_max === 1 ? "" : "s"}`);
+    if (rt.breakfast_for != null) parts.push(`${(ratesByRoom[rt.id] || []).some(r => r.meal_plan === "HB") ? "half board" : "breakfast"} for ${rt.breakfast_for}`);
+    return parts.join(" · ");
+  }
+
+  // "3 ad / 2+2": max adults, or adults + children together (as in the design).
+  function maxShort(rt) {
+    if (rt.max_adults != null && rt.max_children) return `${rt.max_adults} ad / ${Math.max((rt.max_persons ?? rt.max_adults) - rt.max_children, 0)}+${rt.max_children}`;
+    if (rt.max_adults != null) return `${rt.max_adults} ad`;
+    if (rt.max_persons != null) return `${rt.max_persons} any mix`;
+    return "–";
+  }
+  let flagCount = 0;
+  const shownRooms = (roomTypes || []).filter(rt => rt.active !== false);
+  const matrixRows = shownRooms.map(rt => {
+    const rr = (ratesByRoom[rt.id] || []).filter(r => !String(r.occupancy).startsWith("extra"));
+    // Single and double are equal in most periods of this room? Then a period where they differ is worth a look.
+    const byPeriod = new Map();
+    rr.forEach(r => { const k = pkey(r); if (!byPeriod.has(k)) byPeriod.set(k, []); byPeriod.get(k).push(r); });
+    const sd = [...byPeriod.values()].map(list => {
+      const s = list.find(x => x.occupancy === "single" && x.pax == null), d = list.find(x => x.occupancy === "double" && x.pax == null);
+      return s && d && s.amount != null && d.amount != null ? Number(s.amount) === Number(d.amount) : null;
+    }).filter(v => v != null);
+    const mostlyEqual = sd.length >= 2 && sd.filter(Boolean).length >= sd.length - 1 && sd.filter(Boolean).length >= 1;
+    const cells = periods.map(p => {
+      const list = (byPeriod.get(p.key) || []).slice().sort((a, b) => (OCC_ORDER[a.occupancy] || 9) - (OCC_ORDER[b.occupancy] || 9) || (a.pax || 0) - (b.pax || 0));
+      if (!list.length) {
+        const anyDate = rr.filter(r => (r.rate_periods.date_to || "") >= "2090-01-01");
+        if (anyDate.length) return `<td class="p muted">${anyDate.every(r => r.on_request || r.amount == null) ? "on request" : fmtNum(Math.min(...anyDate.filter(r => r.amount != null).map(r => r.amount)))}</td>`;
+        return `<td class="p muted">–</td>`;
+      }
+      if (list.every(r => r.on_request || r.amount == null)) return `<td class="p muted">on request</td>`;
+      const main = list.find(r => r.occupancy === "double" && r.pax == null) || list.find(r => r.occupancy === "per_unit") || list[0];
+      const others = list.filter(r => r !== main && r.amount != null);
+      const s = list.find(r => r.occupancy === "single" && r.pax == null), d = list.find(r => r.occupancy === "double" && r.pax == null);
+      let flag = "";
+      if (s && d && s.amount != null && d.amount != null) {
+        if (Number(s.amount) > Number(d.amount)) flag = "Single is higher than double";
+        else if (Number(s.amount) !== Number(d.amount) && mostlyEqual) flag = "Single differs from double only in this period";
+      }
+      if (flag) flagCount++;
+      const showMainOcc = main.occupancy !== "double";
+      const mp = main.meal_plan && main.meal_plan !== "BB" ? `<span class="mp">${esc(main.meal_plan)}</span>` : "";
+      // Hide a single price that equals double: it adds nothing.
+      const alts = others.filter(o => !(o.occupancy === "single" && d && Number(o.amount) === Number(d.amount)))
+        .map(o => `<span class="alt">${esc(occText(o))} ${fmtNum(o.amount)}</span>`).join("");
+      if (flag) return `<td class="p flag${p.past ? " past" : ""}" title="${esc(flag)}. Check with AET.">${fmtNum(s.amount)} / ${fmtNum(d.amount)}${mp}<span class="chk">SGL / DBL, check</span>${others.filter(o => o !== s).map(o => `<span class="alt">${esc(occText(o))} ${fmtNum(o.amount)}</span>`).join("")}</td>`;
+      return `<td class="p${p.past ? " past" : ""}">${fmtNum(main.amount)}${mp}${showMainOcc ? `<span class="alt">${esc(occText(main))}</span>` : ""}${alts}</td>`;
+    }).join("");
+    const roomRuleNotes = rules.filter(ru => (ru.room_type_ids || []).includes(rt.id) && ru.type === "other" && ru.text && ru.text.trim()).map(ru => ru.text);
+    const facts = [rt.room_count ? `${rt.room_count} rooms` : "", rt.size_m2 ? `${rt.size_m2} m²` : "", rt.beds || ""].filter(Boolean).join(" · ");
+    const info = [facts, rt.notes, ...roomRuleNotes].filter(Boolean);
+    return `<tr><td class="room"><b>${esc(rt.name)}</b>${info.map(t => `<div class="muted">${esc(t)}</div>`).join("")}</td><td class="mx" title="${esc(roomInfo(rt))}">${esc(maxShort(rt))}</td>${cells}<td class="ex">${extraBedFor(rt)}</td></tr>`;
+  }).join("");
+  let ratesHtml;
+  if (!currentPeriods.length && !state.showPast) {
+    ratesHtml = `<div class="box" style="padding:12px 14px"><span class="tbc">Price to be confirmed.</span> <span class="muted">No valid prices for the coming season${pastCount ? `. ${pastCount} expired period${pastCount === 1 ? "" : "s"} hidden, tick "Show expired periods" above the list to see them` : ""}.</span></div>`;
+  } else {
+    const head = `<tr><th>Room</th><th>Max</th>${periods.map(p => `<th class="per num">${fmtDate(p.from)}<br>→ ${fmtDate(p.to)}${p.label ? `<span class="pl">${esc(p.label)}</span>` : ""}${p.past ? `<span class="pl">expired</span>` : ""}</th>`).join("")}<th class="per">Extra bed</th></tr>`;
+    ratesHtml = `<div class="scroll"><table class="rm"><thead>${head}</thead><tbody>${matrixRows}</tbody></table></div>
+      <div class="legend">${flagCount ? `<span><span class="sw"></span>Marked in yellow: the system flags single and double that differ when they are equal everywhere else, or single above double. Check with AET.</span>` : ""}
+      <span>Prices are for 2 people unless stated under the price (1p = 1 person, HB = half board).</span>
+      ${pastCount && !state.showPast ? `<span>${pastCount} expired period${pastCount === 1 ? "" : "s"} hidden</span>` : ""}</div>`;
+  }
+
+  // ---- Offers: compact cards, expired offers hidden ----
+  const STACK_LABEL = { sequential: "Stacks one after the other", additive: "Stacks added together" };
+  function offerCardHtml(name, group) {
+    const lines = [...new Set(group.map(o => {
+      const bits = [];
+      if (o.days_before_min != null) bits.push(`book ≥ ${o.days_before_min} days before arrival`);
+      if (o.min_nights != null || o.max_nights != null) bits.push(o.max_nights != null ? `stay ${o.min_nights ?? 1} to ${o.max_nights} nights` : `stay ${o.min_nights}+ nights`);
+      const scope = [o.room_only ? "room only" : "", o.on_meals ? "incl. meals" : "", o.on_extra_bed ? "incl. extra bed" : "", o.on_extra_person ? "incl. extra person" : ""].filter(Boolean);
+      if (scope.length) bits.push(scope.join(", "));
+      if (o.new_bookings_only) bits.push("new bookings only");
+      if (o.benefit_text) bits.push(o.benefit_text);
+      return [o.benefit_value != null ? `${o.benefit_value} %` : "", bits.join(", ")].filter(Boolean).join(": ");
+    }).filter(Boolean))];
+    const rooms = [...new Set(group.flatMap(o => (o.room_type_ids || []).map(id => roomName.get(id)).filter(Boolean)))];
+    const pcts = new Set(group.map(o => o.benefit_value).filter(v => v != null));
+    const validity = [...new Set(group.filter(o => o.stay_from || o.stay_to).map(o =>
+      `Stay ${fmtDate(o.stay_from) || "now"} to ${fmtDate(o.stay_to) || "open"}${pcts.size > 1 && o.benefit_value != null ? ` (${o.benefit_value} %)` : ""}`))];
+    const bookBy = [...new Set(group.map(o => o.book_by).filter(Boolean))].sort();
+    const combos = [...new Set(group.flatMap(o => o.combinable_with || []))];
+    const stacking = combos.length ? STACK_LABEL[group[0].stacking] : "";
+    const tags = [
+      ...bookBy.map(b => { const n = daysUntil(b); return `<span class="pill ${n <= 30 ? "r" : "y"}">Book by ${fmtDate(b)}${n >= 0 ? ` · ${n} day${n === 1 ? "" : "s"} left` : ""}</span>`; }),
+      ...(combos.length ? combos.map(c => `<span class="pill s">+ ${esc(c)}</span>`) : [`<span class="pill s">Not combinable</span>`]),
+      stacking ? `<span class="pill s">${esc(stacking)}</span>` : "",
+    ].join("");
+    return `<div class="offer"><div class="offer-h"><div class="offer-t">${esc(name)}</div><div class="offer-p">${pctLabel(group)}</div></div>
+      ${lines.length ? `<div class="offer-d">${lines.map(l => `<div>${esc(l)}</div>`).join("")}</div>` : ""}
+      ${rooms.length ? `<div class="offer-d">Applies to: ${esc(rooms.join(", "))}</div>` : ""}
+      ${validity.length ? `<div class="offer-v">${validity.map(v => `<div>${esc(v)}</div>`).join("")}</div>` : ""}
+      <div class="offer-tags">${tags}</div></div>`;
+  }
+  // Older text-coded offers ("Offer: " rules with D:/V:/C: lines) still render until every hotel is migrated.
+  function legacyOfferHtml(r) {
+    const lines = (r.text || "").split("\n").map(l => l.trim()).filter(Boolean);
+    const pick = p => lines.filter(l => l.startsWith(p)).map(l => l.slice(p.length).trim());
+    const pct = r.value_int != null && r.amount != null && r.value_int !== r.amount ? `${r.value_int} to ${r.amount} %` : (r.amount != null ? `${r.amount} %` : "");
+    return `<div class="offer"><div class="offer-h"><div class="offer-t">${esc(r.label.slice(OFFER_PREFIX.length))}</div><div class="offer-p">${esc(pct)}</div></div>
+      <div class="offer-d">${pick("D:").map(d => `<div>${esc(d)}</div>`).join("")}</div>
+      ${pick("V:").length ? `<div class="offer-v">${pick("V:").map(v => `<div>${esc(v)}</div>`).join("")}</div>` : ""}
+      <div class="offer-tags">${pick("C:").map(t => t.startsWith("+") ? `<span class="pill g">+ ${esc(t.slice(1).trim())}</span>` : `<span class="pill r">${esc(t.replace(/^!/, ""))}</span>`).join("")}</div></div>`;
+  }
+  const active = offers.filter(o => !isOfferExpired(o));
+  const expiredOffers = offers.length - active.length;
+  const legacy = generalRules.filter(r => r.label && r.label.startsWith(OFFER_PREFIX));
+  const offerCards = [...[...offerGroups(active).entries()].map(([n, g]) => offerCardHtml(n, g)), ...legacy.map(legacyOfferHtml)];
+  const offersHtml = offerCards.length ? `<div class="offers">${offerCards.join("")}</div>` : `<div class="muted">No current offers.</div>`;
+
+  // ---- Children and rooms ----
+  const CHILD_ROW_LABEL = { extra_bed: "Child with extra bed", child_price: "Child sharing, no extra bed" };
+  const childRules = rules.filter(ru => (ru.type === "extra_bed" || ru.type === "child_price") && (ru.age_from != null || ru.age_to != null));
+  const childGroups = new Map();
+  childRules.forEach(ru => {
+    const key = [ru.type, ru.age_from, ru.age_to, ru.amount, ru.label].join("|");
+    if (!childGroups.has(key)) childGroups.set(key, { ru, rooms: [] });
+    (ru.room_type_ids || []).forEach(id => roomName.get(id) && childGroups.get(key).rooms.push(roomName.get(id)));
+  });
+  const childNotes = generalRules.filter(ru => ru.label && ru.label.startsWith(CHILDNOTE_PREFIX));
+  const childRows = [...childGroups.values()].map(g => `<tr><td>${esc(g.ru.label || CHILD_ROW_LABEL[g.ru.type] || "Child")}</td><td class="num">${g.ru.age_from ?? "?"} to ${g.ru.age_to ?? "?"}</td><td class="num">${fmtMoney(g.ru.amount, cur)}</td><td>${esc(g.ru.per || "night")}</td><td class="muted">${g.rooms.length ? esc([...new Set(g.rooms)].join(", ")) : "All rooms"}</td></tr>`).join("");
+  const anyRoomSpecific = [...childGroups.values()].some(g => g.rooms.length);
+  const childTable = childRows ? `<div class="box" style="overflow-x:auto"><table class="plain"><thead><tr><th>Child</th><th>Age</th><th>Price</th><th>Per</th>${anyRoomSpecific ? "<th>Applies to</th>" : ""}</tr></thead><tbody>${anyRoomSpecific ? childRows : childRows.replace(/<td class="muted">All rooms<\/td><\/tr>/g, "</tr>")}</tbody></table></div>` : `<div class="muted">No child prices registered yet.</div>`;
+  const roomTable = shownRooms.length ? `<div class="box" style="overflow-x:auto"><table class="plain"><thead><tr><th>Room</th><th>Max occupancy</th><th>Breakfast for</th></tr></thead><tbody>${shownRooms.map(rt => `<tr><td>${esc(rt.name)}</td><td>${esc(roomInfo(rt).split(" · ").filter(x => !/breakfast|half board/.test(x)).join(" · ") || "–")}</td><td class="num">${esc(rt.breakfast_for ?? "–")}</td></tr>`).join("")}</tbody></table></div>` : "";
+  const childrenHtml = `<div class="two"><div>${childTable}${childNotes.map(r => `<div class="muted" style="margin-top:6px">${esc(r.text || r.label.slice(CHILDNOTE_PREFIX.length))}</div>`).join("")}</div><div>${roomTable}</div></div>`;
+
+  // ---- Rules ----
+  const RULE_TYPE_LABEL = { min_stay: "Minimum stay", no_checkout: "No check-out", compulsory_meal: "Compulsory meal", surcharge: "Surcharge", cancellation: "Cancellation", deposit: "Deposit" };
+  const ruleList = rules
+    .filter(r => !(r.label && (r.label.toLowerCase().includes("promotion") || r.label.startsWith(OFFER_PREFIX) || r.label.startsWith(CHILDNOTE_PREFIX))))
+    .filter(r => GTK_PROMOTE_TYPES.includes(r.type) ? (!r.date_to || r.date_to >= today) : (!(r.room_type_ids && r.room_type_ids.length) && r.text && r.text.trim()))
+    // Adult and child lines of the same rule (e.g. "Compulsory Dinner" and "Compulsory Dinner (child 4-11 yrs)") stay together.
+    .sort((a, b) => (a.type || "").localeCompare(b.type || "") || (a.date_from || "").localeCompare(b.date_from || "") ||
+      (a.label || "").replace(/\s*\([^)]*\)\s*$/, "").localeCompare((b.label || "").replace(/\s*\([^)]*\)\s*$/, "")) || (a.age_from ?? -1) - (b.age_from ?? -1));
+  const ruleRows = ruleList.map(r => {
+    const when = r.date_from ? `${fmtDate(r.date_from)}${r.date_to && r.date_to !== r.date_from ? " to " + fmtDate(r.date_to) : ""}` : "";
+    const rooms = (r.room_type_ids || []).map(id => roomName.get(id)).filter(Boolean);
+    const amt = r.amount != null ? (r.amount_type === "percent" ? `${r.amount} %` : fmtMoney(r.amount, cur)) + (r.per ? ` per ${r.per}` : "") : (r.value_int != null && r.type === "min_stay" ? `${r.value_int} nights` : "");
+    return `<tr><td>${esc(r.type === "other" && r.label ? r.label : (RULE_TYPE_LABEL[r.type] || r.label || r.type))}</td><td class="num">${esc(when) || "–"}</td><td class="muted">${rooms.length ? esc(rooms.join(", ")) : "All rooms"}</td><td class="num">${esc(amt) || "–"}</td><td>${esc(r.text || r.label || "").replace(/\n/g, "<br>")}</td></tr>`;
+  }).join("");
+  const rulesHtml = ruleRows ? `<div class="box" style="overflow-x:auto"><table class="plain"><thead><tr><th>Rule</th><th>When</th><th>Rooms</th><th>Amount</th><th>Details</th></tr></thead><tbody>${ruleRows}</tbody></table></div>`
+    : `<div class="muted">No rules registered.</div>`;
+
+  // ---- Video (Google Drive share link -> embeddable preview) ----
+  function driveEmbedUrl(url) {
+    if (!url) return null;
+    const m = url.match(/\/file\/d\/([a-zA-Z0-9_-]+)/) || url.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+    return m ? `https://drive.google.com/file/d/${m[1]}/preview` : null;
+  }
+  const embed = driveEmbedUrl(hotel.video_url);
+
+
+  // ---- Quick quote: price for one room and one stay, from this card's rates, offers, child prices and rules ----
+  const quoteRooms = shownRooms.filter(rt => (ratesByRoom[rt.id] || []).some(r => r.amount != null && r.rate_periods.date_to >= today));
+  const qid = x => `q-${hotelId}-${x}`;
+  // Layout copied from PriceCalc.dc.html: header with examples, a 6-column form, lines on the left, messages on the right.
+  const nextDate = (mmdd) => { let y = Number(today.slice(0, 4)); let d = `${y}-${mmdd}`; if (d <= today) d = `${y + 1}-${mmdd}`; return d; };
+  const ageOpts = `<option value="">None</option>${[...Array(18).keys()].map(a => `<option value="${a}">${a} year${a === 1 ? "" : "s"}</option>`).join("")}`;
+  const quoteHtml = quoteRooms.length ? `<div class="qhead"><h2>Quick quote</h2><span class="qsub">Booked today ${fmtDate(today)} · try the examples:</span>
+      <button type="button" class="qb" data-ex="${addDaysISO(today, 120)}|5">In 4 months, early bird</button>
+      <button type="button" class="qb" data-ex="${nextDate("12-28")}|5">New Year</button>
+      <button type="button" class="qb" data-ex="${nextDate("07-01")}|10">Summer, 10 nights</button></div>
+    <div class="qgrid">
+      <label class="f" style="grid-column: span 2">Room<select id="${qid("room")}">${quoteRooms.map(rt => `<option value="${esc(rt.id)}">${esc(rt.name)}</option>`).join("")}</select></label>
+      <label class="f">Check-in<input type="date" id="${qid("in")}" value="${addDaysISO(today, 120)}"></label>
+      <label class="f">Nights<input type="number" id="${qid("n")}" min="1" max="60" value="5"></label>
+      <label class="f">Adults<select id="${qid("ad")}"><option value="1">1</option><option value="2" selected>2</option><option value="3">3</option><option value="4">4</option></select></label>
+      <div class="f">Check-out<div id="${qid("out-date")}" style="font-size:14px;font-weight:400;padding:9px 0;color:#241D14"></div></div>
+      <label class="f">Child 1 age<select id="${qid("c1")}">${ageOpts}</select></label>
+      <label class="f" style="flex-direction:row;align-items:center;gap:8px;padding-top:20px"><input type="checkbox" id="${qid("eb")}"> Extra bed</label>
+      <label class="f">Child 2 age<select id="${qid("c2")}">${ageOpts}</select></label>
+      <input type="hidden" id="${qid("bk")}" value="${today}">
+    </div>
+    <div id="${qid("out")}"></div>` : `<div class="muted">No current prices to quote from.</div>`;
+
+  function calcQuote() {
+    const g = x => content.querySelector("#" + CSS.escape(qid(x)));
+    const rt = shownRooms.find(r => r.id === g("room").value);
+    const checkin = g("in").value, nights = Math.max(1, Math.min(60, parseInt(g("n").value, 10) || 1));
+    const adults = parseInt(g("ad").value, 10), booked = g("bk").value || today;
+    const kids = [g("c1").value, g("c2").value].filter(v => v !== "").map(Number);
+    const lines = [], msgs = [];
+    const err = (t, x) => msgs.push(["r", t, x]), warn = (t, x) => msgs.push(["y", t, x]);
+    if (!rt || !checkin) { g("out").innerHTML = ""; return; }
+    const dates = [...Array(nights).keys()].map(i => addDaysISO(checkin, i));
+    const checkout = addDaysISO(checkin, nights);
+    const leadDays = daysUntilFrom(booked, checkin);
+    const persons = adults + kids.length;
+    const rr = (ratesByRoom[rt.id] || []).filter(r => r.amount != null);
+    const dow = d => (new Date(d + "T00:00:00Z").getUTCDay() + 6) % 7; // Monday = 0
+    const onDay = (r, d) => r.rate_periods.date_from <= d && r.rate_periods.date_to >= d &&
+      (r.rate_periods.weekdays == null || r.rate_periods.weekdays === 127 || (r.rate_periods.weekdays >> dow(d)) & 1);
+    const maxP = rt.max_persons ?? rt.max_adults;
+    if (maxP != null && persons > maxP) err("Too many people", `${rt.name} takes max ${maxP} people (${maxShort(rt)}).`);
+    if (rt.max_adults != null && adults > rt.max_adults) err("Too many adults", `${rt.name} takes max ${rt.max_adults} adults.`);
+
+    // Room price per night
+    const ageRule = (type, age) => rules.find(ru => ru.type === type && ru.amount != null && (ru.age_from ?? 0) <= age && (ru.age_to ?? 99) >= age &&
+      (ru.age_from != null || ru.age_to != null) && (!(ru.room_type_ids && ru.room_type_ids.length) || ru.room_type_ids.includes(rt.id)));
+    const adultBed = rules.find(ru => ru.type === "extra_bed" && ru.amount != null && ru.age_from == null && ru.age_to == null &&
+      (!(ru.room_type_ids && ru.room_type_ids.length) || ru.room_type_ids.includes(rt.id)));
+    let roomTotal = 0, extrasTotal = 0, missing = 0, basis = "";
+    const nightly = [];
+    // Who needs paying beyond the room: extra adults, then children (1st child: extra bed price, 2nd: sharing price).
+    let extraAdults = 0, perUnit = null;
+    const unitRates = rr.filter(r => r.occupancy === "per_unit");
+    if (unitRates.length) { perUnit = Math.max(...unitRates.map(r => r.pax || 0)) || null; }
+    dates.forEach(d => {
+      const day = rr.filter(r => onDay(r, d));
+      if (!day.length) { missing++; nightly.push(null); return; }
+      const by = o => day.find(r => r.occupancy === o && r.pax == null);
+      let price = null;
+      if (unitRates.length) {
+        const u = day.filter(r => r.occupancy === "per_unit").sort((a, b) => (a.pax || 0) - (b.pax || 0)).find(r => (r.pax || 99) >= persons) || day.find(r => r.occupancy === "per_unit");
+        if (u) { price = Number(u.amount); basis = `per room for up to ${u.pax || "?"} people`; }
+      }
+      if (price == null) {
+        const occ = { 1: "single", 2: "double", 3: "triple", 4: "quad", 5: "quint", 6: "hex" };
+        const exact = by(occ[adults]);
+        if (exact) { price = Number(exact.amount); basis = adults === 1 ? "single occupancy" : `${adults} adults`; }
+        else { const dbl = by("double") || by("single"); if (dbl) { price = Number(dbl.amount); basis = "double occupancy"; extraAdults = Math.max(0, adults - 2); } }
+      }
+      if (price == null) { missing++; nightly.push(null); return; }
+      nightly.push({ d, price });
+      roomTotal += price;
+    });
+    if (missing) err("No price", `${missing} of ${nights} night${nights === 1 ? "" : "s"} have no price in the published contract.`);
+    const priced = nightly.filter(Boolean);
+    lines.push([`${rt.name}, ${priced.length} night${priced.length === 1 ? "" : "s"}`, `Room rate, ${basis === "2 adults" ? "double occupancy" : basis}`, roomTotal, ""]);
+
+    // Offers: per night, best eligible tier per offer; combine only offers that name each other.
+    const roomOffers = active.filter(o => !(o.room_type_ids && o.room_type_ids.length) || o.room_type_ids.includes(rt.id));
+    const eligible = (o, d) => (!o.stay_from || o.stay_from <= d) && (!o.stay_to || o.stay_to >= d) &&
+      (o.days_before_min == null || leadDays >= o.days_before_min) && (o.days_before_max == null || leadDays <= o.days_before_max) &&
+      (o.min_nights == null || nights >= o.min_nights) && (o.max_nights == null || nights <= o.max_nights) &&
+      (!o.book_by || booked <= o.book_by) && (!o.book_from || booked >= o.book_from) && o.benefit_value != null;
+    const groups = offerGroups(roomOffers);
+    const perOffer = new Map(); // name -> {pct per night}
+    priced.forEach(n => groups.forEach((g, name) => {
+      const best = g.filter(o => eligible(o, n.d)).sort((a, b) => b.benefit_value - a.benefit_value)[0];
+      if (best) { if (!perOffer.has(name)) perOffer.set(name, { nights: new Map(), o: best }); perOffer.get(name).nights.set(n.d, Number(best.benefit_value)); }
+    }));
+    const names = [...perOffer.keys()];
+    let chosen = [];
+    if (names.length) {
+      const value = set => priced.reduce((sum, n) => {
+        let p = n.price, off = 0;
+        const stackAdd = set.length > 1 && set.every(x => perOffer.get(x).o.stacking === "additive");
+        if (stackAdd) off = p * set.reduce((a, x) => a + (perOffer.get(x).nights.get(n.d) || 0), 0) / 100;
+        else set.forEach(x => { const pc = perOffer.get(x).nights.get(n.d) || 0; const cut = (p - off) * pc / 100; off += cut; });
+        return sum + off;
+      }, 0);
+      const combinable = (a, b) => (perOffer.get(a).o.combinable_with || []).includes(b) || (perOffer.get(b).o.combinable_with || []).includes(a);
+      let best = { set: [], v: 0 };
+      names.forEach(a => { const v = value([a]); if (v > best.v) best = { set: [a], v }; });
+      names.forEach(a => names.forEach(b => { if (a < b && combinable(a, b)) { const v = value([a, b]); if (v > best.v) best = { set: [a, b], v }; } }));
+      chosen = best.set;
+      let running = priced.map(n => n.price);
+      chosen.forEach(name => {
+        const po = perOffer.get(name);
+        const additive = chosen.length > 1 && chosen.every(x => perOffer.get(x).o.stacking === "additive");
+        let cut = 0;
+        priced.forEach((n, i) => { const pc = po.nights.get(n.d) || 0; const base = additive ? n.price : running[i]; const c = base * pc / 100; cut += c; running[i] -= c; });
+        const pcs = [...new Set(po.nights.values())];
+        const isEB = po.o.days_before_min != null;
+        lines.push([`${name} ${pcs.join(" / ")} %`, `${isEB ? `Booked ${leadDays} days before` : `${nights} nights`}${po.nights.size < priced.length ? `, ${po.nights.size} of ${priced.length} nights` : ""}${po.o.room_only ? ", room only" : ""}${chosen.length > 1 && chosen.indexOf(name) > 0 ? (additive ? ", added to the other offer" : ", after " + chosen[0].toLowerCase()) : ""}`, -cut, "g"]);
+      });
+      const notUsed = names.filter(n => !chosen.includes(n));
+      if (notUsed.length) warn("Offer not combined", `${notUsed.join(", ")} also applies but cannot be combined. The best one is used.`);
+    }
+
+    // Extra adults on an extra bed
+    if (extraAdults) {
+      if (adultBed) { const v = Number(adultBed.amount) * priced.length * extraAdults; extrasTotal += v; lines.push([`Extra bed, ${extraAdults} adult${extraAdults > 1 ? "s" : ""}`, `${fmtNum(adultBed.amount)} per night`, v, ""]); }
+      else err("Extra bed price missing", "No adult extra bed price in the contract.");
+    }
+    // Children: 1st child the extra bed price for its age, 2nd child the sharing price.
+    kids.forEach((age, i) => {
+      if (perUnit && persons <= perUnit) return; // included in the per-room price
+      const wantBed = i === 0 && g("eb").checked;
+      const r1 = wantBed ? (ageRule("extra_bed", age) || ageRule("child_price", age)) : (ageRule("child_price", age) || ageRule("extra_bed", age));
+      if (r1) {
+        const v = Number(r1.amount) * priced.length; extrasTotal += v;
+        lines.push([`Child ${i + 1}, ${age} years`, `${r1.type === "extra_bed" ? "Extra bed" : "Sharing bed"}, ${fmtNum(r1.amount)} per night`, v, ""]);
+      } else {
+        const youngest = Math.min(...rules.filter(ru => (ru.type === "extra_bed" || ru.type === "child_price") && ru.age_from != null).map(ru => ru.age_from));
+        if (isFinite(youngest) && age < youngest) lines.push([`Child ${i + 1}, ${age} years`, "free, under the child age", 0, ""]);
+        else if (adultBed && age >= 12) { const v = Number(adultBed.amount) * priced.length; extrasTotal += v; lines.push([`Child ${i + 1}, ${age} years`, "counts as adult, extra bed", v, ""]); }
+        else warn("Child price missing", `No child price for age ${age}. Check with AET.`);
+      }
+    });
+    // Compulsory meals and surcharges inside the stay
+    rules.filter(ru => (ru.type === "compulsory_meal" || ru.type === "surcharge") && ru.amount != null &&
+      (!(ru.room_type_ids && ru.room_type_ids.length) || ru.room_type_ids.includes(rt.id))).forEach(ru => {
+      const hit = priced.filter(n => (!ru.date_from || ru.date_from <= n.d) && (!ru.date_to || ru.date_to >= n.d));
+      if (!hit.length) return;
+      const isChild = ru.age_from != null || ru.age_to != null;
+      let count;
+      if (ru.type === "compulsory_meal") count = isChild ? kids.filter(a => a >= (ru.age_from ?? 0) && a <= (ru.age_to ?? 99)).length : adults + kids.filter(a => a >= 12).length;
+      else count = /person|pax/i.test(ru.per || "") ? (isChild ? kids.filter(a => a >= (ru.age_from ?? 0) && a <= (ru.age_to ?? 99)).length : adults) : 1;
+      if (!count) return;
+      const nightsHit = ru.type === "compulsory_meal" ? 1 : hit.length;
+      const v = ru.amount_type === "percent" ? hit.reduce((s2, n) => s2 + n.price * ru.amount / 100, 0) * count : Number(ru.amount) * count * nightsHit;
+      extrasTotal += v;
+      lines.push([ru.label || (ru.type === "surcharge" ? "Surcharge" : "Compulsory meal"), `${count} × ${ru.amount_type === "percent" ? ru.amount + " %" : fmtNum(ru.amount)}${ru.type === "surcharge" ? `, ${nightsHit} night${nightsHit > 1 ? "s" : ""}` : ""}`, v, ""]);
+    });
+    // Minimum stay and no check-out
+    rules.filter(ru => ru.type === "min_stay").forEach(ru => {
+      const need = ru.value_int ?? parseInt((/(\d+)\s*night/i.exec(ru.text || "") || [])[1], 10);
+      const overlaps = dates.some(d => (!ru.date_from || ru.date_from <= d) && (!ru.date_to || ru.date_to >= d));
+      if (overlaps && need && nights < need) err("Minimum stay", `${need} nights required${ru.date_from ? ` ${fmtDate(ru.date_from)} to ${fmtDate(ru.date_to)}` : ""}.`);
+    });
+    rules.filter(ru => ru.type === "no_checkout").forEach(ru => {
+      if ((!ru.date_from || ru.date_from <= checkout) && (!ru.date_to || ru.date_to >= checkout)) err("No check-out", `Check-out is not allowed on ${fmtDate(checkout)}.`);
+    });
+    const total = lines.reduce((s2, l) => s2 + l[2], 0);
+    if (hotel.stop_sale_risk) msgs.push(["y", "Stop sale risk:", "check availability with AET before you send the quote."]);
+    g("out-date").textContent = new Date(checkout + "T00:00:00Z").toUTCString().slice(5, 16);
+    const okMsg = !msgs.some(m => m[0] === "r") ? `<div class="qmsg g"><b>Bookable</b> All rules are met.</div>` : "";
+    g("out").innerHTML = `<div class="qres">
+      <div class="qlines">${lines.map(l => `<div class="qline"><div><div style="font-weight:${l[3] === "g" || lines.indexOf(l) === 0 ? 600 : 400};color:${l[3] === "g" ? "#245A2E" : "#241D14"}">${esc(l[0])}</div><div class="qnote">${esc(l[1])}</div></div><div class="qamt" style="color:${l[3] === "g" ? "#245A2E" : "#241D14"};font-weight:${l[3] === "g" || lines.indexOf(l) === 0 ? 600 : 400}">${l[2] < 0 ? "− " + fmtNum(-l[2]) : fmtNum(l[2])}</div></div>`).join("")}
+        <div class="qtot"><span>Total, ${nights} night${nights === 1 ? "" : "s"}</span><span class="qamt">${esc(cur)} ${fmtNum(total)}</span></div></div>
+      <div class="qmsgs">${okMsg}${msgs.filter(m => m[0] !== "g").map(m => `<div class="qmsg ${m[0]}"><b>${esc(m[1])}</b> ${esc(m[2])}</div>`).join("")}
+        <p class="qnote" style="margin:4px 0 0;line-height:1.5">Uses the rates, offers, child policy and rules from the card below. Agent rates from AET, before your margin.</p></div></div>`;
+  }
+  const sections = [
+    ["quote", "Quick quote", `<span class="muted">booked today ${fmtDate(today)}</span>`, quoteHtml],
+    ["profile", "Profile", "", profileHtml],
+    ["gtk", "Good to know", "", gtkHtml],
+    ["rates", "Rates", `<span class="muted">${esc(cur)} per room per night, breakfast included · one row per room, periods as columns</span>`, ratesHtml],
+    ["offers", "Offers", `<span class="muted">${[active.length && active.every(o => o.room_only) ? "room only" : "", active.length && !active.some(o => o.on_meals) ? "not on meals" : "", expiredOffers ? `${expiredOffers} expired hidden` : ""].filter(Boolean).join(" · ")}</span>`, offersHtml],
+    ["children", "Children and rooms", "", childrenHtml],
+    ["rules", "Rules", "", rulesHtml],
+  ];
+  if (embed) sections.push(["video", "Video", "", `<iframe src="${esc(embed)}" style="width:66%;min-width:280px;aspect-ratio:16/9;border:0;border-radius:8px;display:block" allow="autoplay" allowfullscreen title="Hotel video"></iframe>`]);
+  const sid = id => `s-${hotelId}-${id}`;
+  content.innerHTML = `<nav class="qnav" aria-label="Sections">${sections.map(([id, t]) => `<a href="#" data-target="${sid(id)}"${id === "quote" ? ' class="act"' : ""}>${esc(t)}</a>`).join("")}</nav>
+    ${sections.map(([id, t, extra, body]) => `<section class="sec" id="${sid(id)}">${id === "gtk" || id === "quote" ? "" : `<h4>${esc(t)} ${extra}</h4>`}${body}</section>`).join("")}`;
+  if (quoteRooms.length) {
+    content.querySelectorAll(".qgrid select, .qgrid input").forEach(el => el.addEventListener("input", calcQuote));
+    content.querySelectorAll(".qb").forEach(b => b.addEventListener("click", () => {
+      const [d, n] = b.dataset.ex.split("|");
+      content.querySelector("#" + CSS.escape(qid("in"))).value = d;
+      content.querySelector("#" + CSS.escape(qid("n"))).value = n;
+      calcQuote();
+    }));
+    calcQuote();
+  }
+  content.querySelectorAll(".qnav a").forEach(a => a.addEventListener("click", e => {
+    e.preventDefault(); document.getElementById(a.dataset.target)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }));
+
+  content.querySelector("#addNoteBtn")?.addEventListener("click", async () => {
+    const text = content.querySelector("#newNoteText").value.trim();
+    if (!text) return;
+    const shared = content.querySelector("#newNoteShared").checked;
+    const kind = content.querySelector("#newNoteKind").value;
+    const roomId = content.querySelector("#newNoteRoom").value || null;
+    const orgId = myOrgIds[0];
+    if (!orgId) { alert("Your user isn't linked to any company yet."); return; }
+    const { data, error } = await sb.from("hotel_notes").insert({
+      hotel_id: hotelId, kind, room_type_id: roomId, short_text: text.slice(0, 60), long_text: text.length > 60 ? text : null,
+      visibility: shared ? "shared" : "internal", owner_org: orgId,
+    }).select("id,hotel_id,kind,short_text,long_text,visibility,owner_org,room_type_id,valid_from,valid_to,archived_at");
+    if (error) { alert("Error: " + error.message); return; }
+    (notesByHotel[hotelId] = notesByHotel[hotelId] || []).push(...(data || []));
+    const row = document.querySelector(`.hotel[data-id="${CSS.escape(hotelId)}"]`);
+    const h = allHotels.find(x => x.id === hotelId);
+    if (row && h) { const tmp = document.createElement("div"); tmp.innerHTML = hotelRowHtml(h, row.querySelector(".idx").textContent);
+      row.querySelector(".main").innerHTML = tmp.querySelector(".main").innerHTML; }
+    renderHotelCard(hotelId, content);
+  });
+}
+
+</script>
+</body>
+</html>
