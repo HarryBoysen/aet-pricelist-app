@@ -347,6 +347,21 @@
   .offer-tags .pill.r { background: #F7DAD7; color: #7A2A22; font-weight: 600; }
   .p3 .chip { display: inline-block; font-size: 11.5px; padding: 2px 8px; border-radius: 999px; background: #F3EDDC; border: none; color: #241D14; margin: 0 4px 4px 0; cursor: default; }
   .cbq { background: #FBF0C7; border-radius: 8px; padding: 8px 12px; margin-top: 12px; }
+  /* Edit hotel profile, values from EditProfile.dc.html */
+  .pe-back { position: fixed; inset: 0; background: rgba(36,29,20,.28); z-index: 50; }
+  .pe { position: fixed; top: 0; right: 0; bottom: 0; width: 560px; max-width: 100vw; box-sizing: border-box; overflow-y: auto; z-index: 51;
+        background: #FAF6EE; color: #241D14; padding: 28px; display: flex; flex-direction: column; gap: 14px; box-shadow: -12px 0 30px -12px rgba(36,29,20,.35); }
+  .pe .f textarea { font: inherit; font-size: 14px; font-weight: 400; color: #241D14; background: #FFFFFF; border: 1px solid #D8CBA9; border-radius: 8px; padding: 8px 10px; resize: vertical; line-height: 1.45; }
+  .pe .f input:disabled { background: #F3EDDC; color: #73654E; }
+  .peh { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: #73654E; font-weight: 700; margin: 6px 0 0; padding-top: 14px; border-top: 1px solid #E7DEC7; }
+  .pe2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .pe3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .pe-suit { font: inherit; font-size: 13px; border: 1px solid #D8CBA9; background: #FFFFFF; color: #4E4433; border-radius: 999px; padding: 5px 11px; cursor: pointer; }
+  .pe-suit.on { border-color: #2F6B3A; background: #DFEADD; color: #245A2E; }
+  .pe-msg:empty { display: none; }
+  .pe-msg { border-radius: 10px; padding: 10px 12px; font-size: 13px; line-height: 1.45; background: #F3EDDC; }
+  .pe-msg.r { background: #F7DAD7; color: #7A2A22; }
+  .pe-msg.y { background: #FBF0C7; color: #4A3D0C; }
   /* Quick quote, values from PriceCalc.dc.html */
   .qhead { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
   .qhead h2 { margin: 0; font-size: 16px; font-weight: 700; }
@@ -1103,6 +1118,121 @@ document.getElementById("dqSearch").addEventListener("input", renderDqTable);
 document.getElementById("dqTypeFilter").addEventListener("change", renderDqTable);
 
 // ---------- Hotel card (unfolds inside the list) ----------
+// ---- Edit hotel profile (EditProfile.dc.html). Unique Travel owns these fields; AET owns prices, offers and rules. ----
+const SUITS = [["couples", "Couples"], ["families", "Families"], ["first_time", "First time"], ["honeymoon", "Honeymoon"], ["budget", "Budget"], ["adults_only", "Adults only"]];
+function openProfileEditor(hotel, onSaved) {
+  document.getElementById("profileEditor")?.remove();
+  const v = x => esc(x ?? "");
+  const month = d => d ? String(d).slice(0, 7) : "";
+  const sc = src => (hotel.hotel_scores || []).find(x => x.source === src) || {};
+  const suits = new Set((Array.isArray(hotel.suitable_for) ? hotel.suitable_for : String(hotel.suitable_for || "").split(/[,;]/)).map(x => x.trim().toLowerCase().replace(/ /g, "_")).filter(Boolean));
+  const opt = (val, label, cur) => `<option value="${esc(val)}"${val === cur ? " selected" : ""}>${esc(label)}</option>`;
+  const wrap = document.createElement("div");
+  wrap.id = "profileEditor";
+  wrap.innerHTML = `<div class="pe-back"></div>
+  <aside class="pe" role="dialog" aria-modal="true" aria-label="Edit hotel profile">
+    <div style="display:flex;align-items:center;gap:10px">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#73654E" stroke-width="2" aria-hidden="true"><circle cx="9" cy="6" r="1"></circle><circle cx="15" cy="6" r="1"></circle><circle cx="9" cy="12" r="1"></circle><circle cx="15" cy="12" r="1"></circle><circle cx="9" cy="18" r="1"></circle><circle cx="15" cy="18" r="1"></circle></svg>
+      <h1 style="margin:0;font-family:Fraunces,Georgia,serif;font-size:22px;font-weight:600">${v(hotel.name)}</h1>
+    </div>
+    <p style="margin:0;font-size:13px;color:#73654E">Editing on · the order sets where the hotel stands in ${v(destOf(hotel))}</p>
+    <p class="peh">Placement</p>
+    <div class="pe2">
+      <label class="f">Status<select data-k="status">${opt("first_choice", "First choice", hotel.status)}${opt("alternative", "Alternative", hotel.status)}${opt("not_set", "Not set", hotel.status)}${opt("do_not_use", "Do not use", hotel.status)}</select></label>
+      <label class="f">Order in ${v(destOf(hotel))}<input type="number" min="0" data-k="sort_order" value="${v(hotel.sort_order)}"></label>
+    </div>
+    <p class="peh">Profile</p>
+    <label class="f">Location (one line)<input type="text" data-k="area" value="${v(hotel.area)}"></label>
+    <div class="f">Suitable for<div style="display:flex;gap:6px;flex-wrap:wrap;font-weight:500">${SUITS.map(([k, l]) => `<button type="button" class="pe-suit${suits.has(k) ? " on" : ""}" data-s="${k}" aria-pressed="${suits.has(k)}">${l}</button>`).join("")}</div></div>
+    <label class="f">Our assessment (max 300 characters)<textarea rows="4" maxlength="300" data-k="assessment" placeholder="2 to 3 lines: why we use it, strengths and weaknesses">${v(hotel.assessment)}</textarea><span class="pe-count" style="font-weight:400;color:#73654E;font-size:11.5px"></span></label>
+    <label class="f">Not suitable for<input type="text" data-k="not_suitable_for" value="${v(hotel.not_suitable_for)}"></label>
+    <label class="f">Check before quote<textarea rows="2" data-k="check_before_quote" placeholder="Max occupancy per room type, pool opening hours, current compulsory dinners">${v(hotel.check_before_quote)}</textarea></label>
+    <label class="f">Full hotel guide (link)<input type="url" data-k="guide_url" value="${v(hotel.guide_url)}" placeholder="Link to the long write-up from the inspection recordings"></label>
+    <p class="peh">External scores</p>
+    <div class="pe3">
+      <label class="f">Booking.com<input type="number" step="0.1" min="0" max="10" data-sc="booking.score" value="${v(sc("booking").score)}"></label>
+      <label class="f">Checked<input type="month" data-sc="booking.checked_on" value="${month(sc("booking").checked_on)}"></label><span></span>
+      <label class="f">Tripadvisor<input type="number" step="0.1" min="0" max="5" data-sc="tripadvisor.score" value="${v(sc("tripadvisor").score)}" placeholder="4.x"></label>
+      <label class="f">Checked<input type="month" data-sc="tripadvisor.checked_on" value="${month(sc("tripadvisor").checked_on)}"></label><span></span>
+    </div>
+    <p class="peh">Links</p>
+    <label class="f">Hotel website<input type="url" data-k="website" value="${v(hotel.website)}"></label>
+    <label class="f">Booking.com<input type="url" data-k="booking_url" value="${v(hotel.booking_url)}" placeholder="https://www.booking.com/hotel/…"></label>
+    <label class="f">Tripadvisor<input type="url" data-k="tripadvisor_url" value="${v(hotel.tripadvisor_url)}" placeholder="https://www.tripadvisor.com/…"></label>
+    <p class="peh">Inspection and prices</p>
+    <div class="pe2">
+      <label class="f">Last inspected by<input type="text" data-k="last_inspected_by" value="${v(hotel.last_inspected_by)}" placeholder="Name"></label>
+      <label class="f">When<input type="month" data-k="last_inspected_on" value="${month(hotel.last_inspected_on)}"></label>
+      <label class="f">Basis<select data-k="inspection_basis">${opt("", "–", hotel.inspection_basis || "")}${opt("stayed", "Stayed", hotel.inspection_basis)}${opt("inspected", "Inspected", hotel.inspection_basis)}${opt("not_visited", "Not visited", hotel.inspection_basis)}</select></label>
+      <label class="f">Currency<input type="text" value="${v(hotel.currency)}" disabled title="Set by AET from the contract"></label>
+      <label class="f">Price per<input type="text" value="${hotel.price_basis === "person_night" ? "Person per night" : "Room per night"}" disabled title="Set by AET from the contract"></label>
+      <label class="f">Our stars<input type="number" step="0.5" min="1" max="6" data-k="stars_ours" value="${v(hotel.stars_ours)}"></label>
+    </div>
+    <div class="pe-msg" role="status"></div>
+    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:10px">
+      <button type="button" class="pe-cancel" style="font:inherit;font-size:14px;font-weight:500;border:1px solid #D8CBA9;background:#FFFFFF;color:#241D14;border-radius:9px;padding:9px 16px">Cancel</button>
+      <button type="button" class="pe-save" style="font:inherit;font-size:14px;font-weight:600;border:1px solid #241D14;background:#241D14;color:#FAF6EE;border-radius:9px;padding:9px 16px">Save profile</button>
+    </div>
+  </aside>`;
+  document.body.appendChild(wrap);
+  const $ = sel => wrap.querySelector(sel);
+  const close = () => { wrap.remove(); document.removeEventListener("keydown", onKey); };
+  const onKey = e => { if (e.key === "Escape") close(); };
+  document.addEventListener("keydown", onKey);
+  $(".pe-back").addEventListener("click", close);
+  $(".pe-cancel").addEventListener("click", close);
+  const ta = $('[data-k="assessment"]'), cnt = $(".pe-count");
+  if (ta.value.length > 300) ta.removeAttribute("maxlength");
+  const upd = () => {
+    const over = ta.value.length > 300;
+    cnt.style.color = over ? "#7A2A22" : "#73654E";
+    cnt.textContent = over ? `${ta.value.length} / 300 · this is text AET imported from the price sheet. Replace it with our own 2 to 3 lines.` : `${ta.value.length} / 300`;
+  };
+  ta.addEventListener("input", upd); upd();
+  wrap.querySelectorAll(".pe-suit").forEach(b => b.addEventListener("click", () => {
+    b.classList.toggle("on"); b.setAttribute("aria-pressed", b.classList.contains("on"));
+  }));
+  $("input, select, textarea")?.focus();
+  $(".pe-save").addEventListener("click", async () => {
+    const msg = $(".pe-msg"), btn = $(".pe-save");
+    const patch = {};
+    wrap.querySelectorAll("[data-k]").forEach(el => {
+      const k = el.dataset.k; let val = el.value.trim();
+      if (el.type === "number") val = val === "" ? null : Number(val);
+      else if (el.type === "month") val = val ? val + "-01" : null;
+      else if (val === "") val = null;
+      patch[k] = val;
+    });
+    patch.suitable_for = [...wrap.querySelectorAll(".pe-suit.on")].map(b => b.dataset.s);
+    btn.disabled = true; msg.className = "pe-msg"; msg.textContent = "Saving...";
+    const { data, error } = await sb.from("hotels").update(patch).eq("id", hotel.id).select("id");
+    if (error || !data?.length) {
+      btn.disabled = false; msg.className = "pe-msg r";
+      msg.textContent = error ? `Not saved: ${error.message}` : "Not saved: your login cannot edit hotel profiles yet. AET has to give Unique Travel write access to the profile fields.";
+      return;
+    }
+    // Scores: only the score and the date are ours; Tripadvisor rank stays as AET imported it.
+    const scoreRows = ["booking", "tripadvisor"].map(src => {
+      const score = $(`[data-sc="${src}.score"]`).value, chk = $(`[data-sc="${src}.checked_on"]`).value;
+      const old = sc(src);
+      if (!score && !chk && old.score == null && !old.checked_on) return null;
+      return { hotel_id: hotel.id, source: src, score: score === "" ? null : Number(score), checked_on: chk ? chk + "-01" : null };
+    }).filter(Boolean);
+    let scoreErr = null;
+    if (scoreRows.length) ({ error: scoreErr } = await sb.from("hotel_scores").upsert(scoreRows, { onConflict: "hotel_id,source" }));
+    Object.assign(hotel, patch);
+    scoreRows.forEach(r => {
+      const list = hotel.hotel_scores = hotel.hotel_scores || [];
+      const o = list.find(x => x.source === r.source);
+      o ? Object.assign(o, r) : list.push({ ...r, rank: null, rank_of: null });
+    });
+    if (scoreErr) { btn.disabled = false; msg.className = "pe-msg y"; msg.textContent = `Profile saved, scores not saved: ${scoreErr.message}`; onSaved && onSaved(); return; }
+    close();
+    onSaved && onSaved();
+    if (typeof renderList === "function") renderList();
+  });
+}
+
 async function renderHotelCard(hotelId, content) {
   const hotel = allHotels.find(h => h.id === hotelId);
   const contractIds = (contractsByHotel[hotelId] || []).map(c => c.id);
@@ -1160,7 +1290,7 @@ async function renderHotelCard(hotelId, content) {
       <p class="lbl">Our assessment</p>${hotel.assessment ? assessmentHtml() : `<p class="v muted">No assessment yet. Unique Travel fills this in.</p>`}
       ${notSuits.length ? `<p class="v" style="margin-top:6px;color:#7A2A22;font-size:13.5px">Not suitable for: ${esc(notSuits.join(", "))}</p>` : ""}
       ${hotel.guide_url ? `<p class="v" style="margin-top:8px;font-size:13px"><a href="${esc(hotel.guide_url)}" target="_blank" rel="noopener" style="font-weight:600">Online hotel report ↗</a></p>` : ""}
-      ${suits.length ? `<p class="lbl">Suitable for</p><div>${suits.map(x => `<span class="chip">${esc(x)}</span>`).join("")}</div>` : ""}
+      ${suits.length ? `<p class="lbl">Suitable for</p><div>${suits.map(x => `<span class="chip">${esc((SUITS.find(z => z[0] === x) || [0, x])[1])}</span>`).join("")}</div>` : ""}
       ${hotel.check_before_quote ? `<div class="cbq"><p class="lbl" style="color:#6B5711">Check before quote</p><p class="v">${esc(hotel.check_before_quote)}</p></div>` : ""}
     </div>
     <div>
@@ -1569,7 +1699,7 @@ async function renderHotelCard(hotelId, content) {
   }
   const sections = [
     ["quote", "Quick quote", `<span class="muted">booked today ${fmtDate(today)}</span>`, quoteHtml],
-    ["profile", "Profile", "", profileHtml],
+    ["profile", "Profile", `<button type="button" class="qb editProfileBtn" style="margin-left:8px;min-height:32px;padding:5px 11px;font-size:12.5px">Edit profile</button>`, profileHtml],
     ["gtk", "Good to know", "", gtkHtml],
     ["rates", "Rates", `<span class="muted">${esc(cur)} per room per night, breakfast included · one row per room, periods as columns</span>`, ratesHtml],
     ["offers", "Offers", `<span class="muted">${[active.length && active.every(o => o.room_only) ? "room only" : "", active.length && !active.some(o => o.on_meals) ? "not on meals" : "", expiredOffers ? `${expiredOffers} expired hidden` : ""].filter(Boolean).join(" · ")}</span>`, offersHtml],
@@ -1590,6 +1720,7 @@ async function renderHotelCard(hotelId, content) {
     }));
     calcQuote();
   }
+  content.querySelector(".editProfileBtn")?.addEventListener("click", () => openProfileEditor(hotel, () => renderHotelCard(hotelId, content)));
   content.querySelectorAll(".qnav a").forEach(a => a.addEventListener("click", e => {
     e.preventDefault(); document.getElementById(a.dataset.target)?.scrollIntoView({ behavior: "smooth", block: "start" });
   }));
