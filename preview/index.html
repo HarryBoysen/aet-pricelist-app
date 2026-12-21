@@ -828,7 +828,11 @@ async function loadPricesForCountry(country) {
 
 // ---------- list rendering ----------
 function updateHotelCount() {
-  document.getElementById("hotelCount").textContent = allHotels.filter(h => countryOf(h) === state.country && (!state.dest || destOf(h) === state.dest) && statusKey(h) !== "_hidden").length;
+  // While searching, the list shows hotels from all countries: the title and the count say so.
+  document.getElementById("countryTitle").textContent = state.q ? "AET search" : "AET " + state.country;
+  document.getElementById("hotelCount").textContent = state.q
+    ? allHotels.filter(h => h.name.toLowerCase().includes(state.q) && statusKey(h) !== "_hidden").length
+    : allHotels.filter(h => countryOf(h) === state.country && (!state.dest || destOf(h) === state.dest) && statusKey(h) !== "_hidden").length;
 }
 function renderAll() { renderCountryTabs(); renderDestChips(); updateHotelCount(); renderStatusChips(); renderList(); loadPricesForCountry(state.country); }
 
@@ -1027,7 +1031,7 @@ function renderList() {
 
 document.getElementById("search").addEventListener("input", e => {
   state.q = e.target.value.trim().toLowerCase(); state.open = "";
-  renderStatusChips(); renderList();
+  updateHotelCount(); renderStatusChips(); renderList();
   if (state.q) [...new Set(scopeHotels().map(countryOf))].forEach(loadPricesForCountry);
 });
 document.getElementById("sortSel").addEventListener("change", e => { state.sort = e.target.value; renderList(); });
