@@ -5,7 +5,7 @@ Shared between AET (Brian) and Unique Travel (Ricko). Updated by whoever changes
 ## Now
 
 - Preview with the new screens: https://harryboysen.github.io/aet-pricelist-app/preview/ (Brian's index.html is untouched).
-- Unique Travel: Edit profile panel sent as a pull request to preview/index.html.
+- Unique Travel: hotel card follows the Hotel list design (merged 21 Dec). Countries front page redesigned (pull request).
 - AET: import of the remaining approx. 508 hotels with the rules from the pilot.
 
 ## Work split
@@ -20,6 +20,8 @@ Shared between AET (Brian) and Unique Travel (Ricko). Updated by whoever changes
 3. 143 of the 191 filled `assessment` fields hold text imported from the price sheets (child policy, occupancy and so on, often over 1,000 characters). That text belongs in rules or room types. Once it is moved, Unique Travel writes its own short assessments.
 
 ## Done
+
+- 21 Dec (Unique Travel): Edit profile panel and new hotel card merged into the preview.
 
 - 20 Dec (AET): preview online, destinations.sort_order filled for all 86 destinations, Claude app installed, Ricko's password reset.
 
