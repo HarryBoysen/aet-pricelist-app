@@ -368,7 +368,7 @@
   .gflag b { display: block; font-size: 14px; font-weight: 600; color: #FFF4E6; }
   .gflag small { display: block; font-size: 11.5px; color: #CDBF9C; font-family: "IBM Plex Mono", monospace; }
   .gglobe { position: relative; z-index: 1; }
-  .gglobe svg { display: block; width: 100%; height: auto; touch-action: none; cursor: grab; }
+  .gglobe svg { display: block; width: 100%; height: auto; }
   .gglobe svg.dragging { cursor: grabbing; }
   .gglobe.gfail svg { display: none; }
   .ghint { position: absolute; bottom: 2px; left: 0; right: 0; text-align: center; font-size: 11px; color: #A8997C; letter-spacing: .04em; }
@@ -513,7 +513,7 @@
         <p class="glead" id="gLead"></p>
         <div class="gflags" id="gFlags"></div>
       </div>
-      <div class="gglobe"><svg id="globe" viewBox="0 0 520 520" role="img" aria-label="Globe with the countries AET has price lists for"></svg><span class="ghint" aria-hidden="true">Drag to turn the globe</span></div>
+      <div class="gglobe"><svg id="globe" viewBox="0 0 520 520" aria-hidden="true"></svg></div>
     </section>
     <h2 class="hsec">Countries</h2>
     <div class="cgrid" id="countryCards"></div>
@@ -900,7 +900,7 @@ async function renderGlobeHero(cs) {
       },
     };
     let start = null;
-    svg.addEventListener("pointerdown", e => { dragging = true; start = [e.clientX, e.clientY, rot[0], rot[1]]; svg.setPointerCapture(e.pointerId); svg.classList.add("dragging"); });
+    if (false) svg.addEventListener("pointerdown", e => { dragging = true; start = [e.clientX, e.clientY, rot[0], rot[1]]; svg.setPointerCapture(e.pointerId); svg.classList.add("dragging"); });
     svg.addEventListener("pointermove", e => {
       if (!dragging) return;
       rot[0] = start[2] + (e.clientX - start[0]) * 0.35;
