@@ -1,3 +1,4 @@
+[STATUS.md](https://github.com/user-attachments/files/36719297/STATUS.md)
 # Status: AET prisliste
 
 Fælles for AET (Brian) og Unique Travel (Ricko). Opdateres af den, der ændrer noget.
@@ -10,7 +11,8 @@ Fælles for AET (Brian) og Unique Travel (Ricko). Opdateres af den, der ændrer 
 
 ## Sådan arbejder vi
 
-- Preview er testmiljøet. Unique Travel sender ændringer til preview som pull requests, tjekket mod designet.
+- Preview er testmiljøet. Både Unique Travel og AET sender ændringer til preview som pull requests, tjekket mod designet.
+- AET's Claude henter altid den nyeste version, før der rettes.
 - Brians egen app (index.html i roden) er produktion. Den ændres kun, når Ricko og Brian har godkendt det.
 - Designet ligger i Claude Design: "AET prisliste med hotelprofil (forslag)". Tegningen "Hotel list" er grundlaget for hotellisten og hotelkortet.
 
@@ -21,12 +23,19 @@ Fælles for AET (Brian) og Unique Travel (Ricko). Opdateres af den, der ændrer 
 
 ## Venter på AET
 
-1. Skriveadgang for Unique Travel til profilfelterne i `hotels` (status, sort_order, area, suitable_for, assessment, not_suitable_for, check_before_quote, guide_url, website, booking_url, tripadvisor_url, last_inspected_by, last_inspected_on, inspection_basis, stars_ours) og til `score` og `checked_on` i `hotel_scores`. Priser, kontrakter og regler forbliver AET's.
-2. Bekræft værdien for "Do not use" i `hotels.status` (redigeringssiden gemmer `do_not_use`).
-3. 143 af de 191 udfyldte `assessment`-felter indeholder tekst importeret fra prisarkene (børnepolitik, belægning osv.). Den hører hjemme i regler eller værelser. Når den er flyttet, skriver Unique Travel sine egne korte vurderinger.
+1. Brian gennemgår alle hoteller og retter fejl. Antal personer og breakfast er delvist sat ud fra standardregler.
+2. Flytte børnepriser, der kun står som tekst, ind som rigtige børnepriser.
+
+## Venter på Unique Travel
+
+1. Test "Gem" på redigeringssiden. Skriveadgang til profilfelter og scores er sat op.
 
 ## Færdigt
 
+- 22. dec (AET): Unique Travel har skriveadgang til profilfelter og scores (priser, kontrakter og regler er stadig kun AET). "Do not use" = `do_not_use`.
+- 22. dec (AET): vurderingsfeltet er tømt. Teksten fra prisarkene ligger nu i Child Policy, Good to know og værelser.
+- 22. dec (AET): 2027-priser for 12 hoteller i Vietnam, VND rettet til USD, max occupancy og breakfast udfyldt, familie- og større værelser med ens pris vises "Per room".
+- 22. dec (AET): preview viser noter, tillæg og gala dinners i Good to know, opredningspris pr. periode, værelsesnoter og børnepris = voksen opredning, når børnepris mangler.
 - 21. dec (Unique Travel): redigeringsside, hotelkort efter tegningen "Hotel list" og ny forside med lande lagt i preview. Søgning viser "AET search" og antal hits på tværs af lande.
 - 20. dec (AET): preview online, rækkefølge udfyldt for alle 86 destinationer, Claude-appen installeret, Rickos adgangskode nulstillet.
 - 17. dec: første version af hotelliste og hotelkort, forside med lande, prisberegner, kun godkendte kontrakter vises.
