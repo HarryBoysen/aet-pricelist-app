@@ -1907,6 +1907,10 @@ async function renderHotelCard(hotelId, content) {
     const maxP = rt.max_persons ?? rt.max_adults;
     if (maxP != null && persons > maxP) err("Too many people", `${rt.name} takes max ${maxP} people (${maxShort(rt)}).`);
     if (rt.max_adults != null && adults > rt.max_adults) err("Too many adults", `${rt.name} takes max ${rt.max_adults} adults.`);
+    // Children only get the extra places when there are fewer adults: "4 adults or 2 adults + 3 child".
+    else if (kids.length && rt.max_children && rt.max_adults != null && persons > rt.max_adults &&
+      adults > Math.max((rt.max_persons ?? rt.max_adults) - rt.max_children, 0))
+      err("Too many people", `${rt.name} takes ${rt.max_adults} adults, or ${Math.max((rt.max_persons ?? rt.max_adults) - rt.max_children, 0)} adults + ${rt.max_children} children.`);
 
     // Extra bed and child prices must be the ones valid on the check-in date, never an old season's.
     const onCheckin = ru => (!ru.date_from || ru.date_from <= checkin) && (!ru.date_to || ru.date_to >= checkin);
