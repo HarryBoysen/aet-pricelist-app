@@ -1653,6 +1653,7 @@ async function renderHotelCard(hotelId, content) {
       <label class="f">Child 1 age<select id="${qid("c1")}">${ageOpts}</select></label>
       <label class="f" style="flex-direction:row;align-items:center;gap:8px;padding-top:20px"><input type="checkbox" id="${qid("eb")}"> Extra bed</label>
       <label class="f">Child 2 age<select id="${qid("c2")}">${ageOpts}</select></label>
+      <label class="f" style="flex-direction:row;align-items:center;gap:8px;padding-top:20px"><input type="checkbox" id="${qid("eb2")}"> Extra bed child 2</label>
       <input type="hidden" id="${qid("bk")}" value="${today}">
     </div>
     <div id="${qid("out")}"></div>` : `<div class="muted">No current prices to quote from.</div>`;
@@ -1763,7 +1764,8 @@ async function renderHotelCard(hotelId, content) {
     // Children: 1st child the extra bed price for its age, 2nd child the sharing price.
     kids.forEach((age, i) => {
       if (perUnit && persons <= perUnit) return; // included in the per-room price
-      const wantBed = i === 0 && g("eb").checked;
+      if (i === 1 && g("eb2").checked && !(rt.extra_beds_max >= 2)) warn("No 2nd extra bed", `${rt.name} has no second extra bed. Child 2 is priced without one.`);
+      const wantBed = i === 0 ? g("eb").checked : i === 1 && g("eb2").checked && rt.extra_beds_max >= 2;
       const r1 = wantBed ? (ageRule("extra_bed", age) || ageRule("child_price", age)) : (ageRule("child_price", age) || ageRule("extra_bed", age));
       if (r1) {
         const v = Number(r1.amount) * priced.length; extrasTotal += v;
