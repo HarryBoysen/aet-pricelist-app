@@ -31,6 +31,8 @@ Fælles for AET (Brian) og Unique Travel (Ricko). Opdateres af den, der ændrer 
 
 ## Færdigt
 
+- 22. dec (Unique Travel): forsiden har fået en globus med AET's lande, flag og stjernehimmel. Klik på et land eller flag åbner landet. Kort fra Natural Earth (world-atlas), flag fra flag-icons.
+
 - 22. dec (AET): Unique Travel har skriveadgang til profilfelter og scores (priser, kontrakter og regler er stadig kun AET). "Do not use" = `do_not_use`.
 - 22. dec (AET): vurderingsfeltet er tømt. Teksten fra prisarkene ligger nu i Child Policy, Good to know og værelser.
 - 22. dec (AET): 2027-priser for 12 hoteller i Vietnam, VND rettet til USD, max occupancy og breakfast udfyldt, familie- og større værelser med ens pris vises "Per room".
