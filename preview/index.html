@@ -1495,11 +1495,18 @@ async function renderHotelCard(hotelId, content) {
   let flagCount = 0;
   const shownRooms = (roomTypes || []).filter(rt => rt.active !== false);
   const maxPeople = rt => rt.max_persons ?? rt.max_adults ?? "–";
-  function extraBedIn(rt, list) {
+  // The extra bed price of this row's own period, never a min-to-max range across seasons.
+  function extraBedIn(rt, list, p) {
     const r = list.find(x => x.occupancy === "extra_bed_adult" && x.amount != null);
     if (r) return fmtNum(r.amount);
-    const e = extraBedFor(rt);
-    return e;
+    const rs = rules.filter(ru => ru.type === "extra_bed" && ru.amount != null && ru.age_from == null && ru.age_to == null &&
+      (!(ru.room_type_ids && ru.room_type_ids.length) || ru.room_type_ids.includes(rt.id)));
+    const hit = rs.filter(ru => (!ru.date_from || ru.date_from <= p.to) && (!ru.date_to || ru.date_to >= p.from))
+      .sort((a, b) => (a.date_from || "").localeCompare(b.date_from || ""));
+    const amounts = [...new Set(hit.map(ru => Number(ru.amount)))];
+    if (amounts.length === 1) return fmtNum(amounts[0]);
+    if (amounts.length > 1) return hit.map(ru => `<div>${fmtNum(Number(ru.amount))}<span class="msub"> from ${esc(ru.date_from && ru.date_from > p.from ? ru.date_from : p.from)}</span></div>`).join("");
+    return rs.some(ru => !ru.date_to || ru.date_to >= today) ? "Check" : "–";
   }
   const rateRows = shownRooms.map(rt => {
     const all = ratesByRoom[rt.id] || [];
@@ -1521,7 +1528,7 @@ async function renderHotelCard(hotelId, content) {
       if (flag) flagCount++;
       const mp = r => r && r.meal_plan && r.meal_plan !== "BB" ? ` ${esc(r.meal_plan)}` : "";
       const dbCell = db ? `${fmtNum(db.amount)}${mp(db)}${db.occupancy === "per_unit" ? `<div class="msub">${esc(occText(db))}</div>` : ""}${rest.map(o => `<div class="msub">${esc(occText(o))} ${fmtNum(o.amount)}</div>`).join("")}` : (rest.length ? rest.map(o => `<div>${esc(occText(o))} ${fmtNum(o.amount)}</div>`).join("") : "–");
-      return `<tr${p.past ? ' class="past"' : ""}><td>${esc(rt.name)}</td>${dates}<td class="n${flag ? " mflag" : ""}"${flag ? ` title="${esc(flag)}"` : ""}>${sg ? fmtNum(sg.amount) + mp(sg) : "–"}</td><td class="n${flag ? " mflag" : ""}">${dbCell}</td><td class="n">${extraBedIn(rt, list)}</td><td class="n">${esc(maxPeople(rt))}</td></tr>`;
+      return `<tr${p.past ? ' class="past"' : ""}><td>${esc(rt.name)}</td>${dates}<td class="n${flag ? " mflag" : ""}"${flag ? ` title="${esc(flag)}"` : ""}>${sg ? fmtNum(sg.amount) + mp(sg) : "–"}</td><td class="n${flag ? " mflag" : ""}">${dbCell}</td><td class="n">${extraBedIn(rt, list, p)}</td><td class="n">${esc(maxPeople(rt))}</td></tr>`;
     }).filter(Boolean);
     if (!lines.length) {
       // Imported placeholder period (2020 to 2099): show as one "On request" line, as the suites in the design.
