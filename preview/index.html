@@ -1395,19 +1395,20 @@ async function renderHotelCard(hotelId, content) {
   // A contract rule can be split into many structured lines (one per period or room group). Good to know shows
   // ONE short card per rule type with its dates; the full lines are in the Rules table further down.
   const gtkTypeRules = rules.filter(r => GTK_PROMOTE_TYPES.includes(r.type) && (!r.date_to || r.date_to >= today));
-  // Surcharges: one card per date range, with the amount. They are not repeated in the Rules table.
-  const surchargeNotes = gtkTypeRules.filter(r => r.type === "surcharge")
+  // Surcharges and compulsory meals: one card per date, with the amount. They are not repeated in the Rules table.
+  const PER_LINE_TYPES = ["surcharge", "compulsory_meal"];
+  const surchargeNotes = gtkTypeRules.filter(r => PER_LINE_TYPES.includes(r.type))
     .sort((a, b) => (a.date_from || "").localeCompare(b.date_from || ""))
     .map(r => {
       const rooms = (r.room_type_ids || []).map(id => roomName.get(id)).filter(Boolean);
       const value = r.amount == null ? "" : r.amount_type === "percent" ? `${r.amount} %` : `${fmtNum(r.amount)} ${cur}`;
-      const unit = /person|pax/i.test(r.per || "") ? " per person / night" : r.per ? " per room / night" : "";
-      return { kind: "warning", short_text: r.label || "Surcharge",
+      const unit = /person|pax/i.test(r.per || "") ? (r.type === "compulsory_meal" ? " per person" : " per person / night") : r.per ? " per room / night" : "";
+      return { kind: "warning", short_text: r.label || RULE_NOTE_LABEL[r.type],
         long_text: [value + (value ? unit : ""), rooms.length ? "Rooms: " + rooms.join(", ") : "", r.text && r.text !== r.label ? r.text : ""].filter(Boolean).join(" · "),
         room_type_id: null, visibility: "shared",
         scope: r.date_from ? `${fmtDate(r.date_from)}${r.date_to && r.date_to !== r.date_from ? " to " + fmtDate(r.date_to) : ""}` : "" };
     });
-  const ruleNotes = GTK_PROMOTE_TYPES.filter(type => type !== "surcharge").map(type => {
+  const ruleNotes = GTK_PROMOTE_TYPES.filter(type => !PER_LINE_TYPES.includes(type)).map(type => {
     const list = gtkTypeRules.filter(r => r.type === type);
     if (!list.length) return null;
     const dates = [...new Set(list.map(r => r.date_from ? `${fmtDate(r.date_from)}${r.date_to && r.date_to !== r.date_from ? " to " + fmtDate(r.date_to) : ""}` : "").filter(Boolean))];
@@ -1608,7 +1609,7 @@ async function renderHotelCard(hotelId, content) {
   // ---- Rules ----
   const RULE_TYPE_LABEL = { min_stay: "Minimum stay", no_checkout: "No check-out", compulsory_meal: "Compulsory meal", surcharge: "Surcharge", cancellation: "Cancellation", deposit: "Deposit" };
   const ruleList = rules
-    .filter(r => r.label !== "Rate note" && r.type !== "surcharge")
+    .filter(r => r.label !== "Rate note" && r.type !== "surcharge" && r.type !== "compulsory_meal")
     .filter(r => !(r.label && (r.label.toLowerCase().includes("promotion") || r.label.startsWith(OFFER_PREFIX) || r.label.startsWith(CHILDNOTE_PREFIX))))
     .filter(r => GTK_PROMOTE_TYPES.includes(r.type) ? (!r.date_to || r.date_to >= today) : (!(r.room_type_ids && r.room_type_ids.length) && r.text && r.text.trim()))
     // Adult and child lines of the same rule (e.g. "Compulsory Dinner" and "Compulsory Dinner (child 4-11 yrs)") stay together.
