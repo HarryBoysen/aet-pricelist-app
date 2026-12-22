@@ -1,4 +1,4 @@
-[STATUS.md](https://github.com/user-attachments/files/36719297/STATUS.md)
+[STATUS.md](https://github.com/user-attachments/files/36719365/STATUS.md)
 # Status: AET prisliste
 
 Fælles for AET (Brian) og Unique Travel (Ricko). Opdateres af den, der ændrer noget.
@@ -6,8 +6,8 @@ Fælles for AET (Brian) og Unique Travel (Ricko). Opdateres af den, der ændrer 
 ## Nu
 
 - Preview med de nye skærme: https://harryboysen.github.io/aet-pricelist-app/preview/ (Brians egen index.html er urørt).
-- Unique Travel: forside, hotelliste, hotelkort, prisberegner og redigeringsside er bygget og ligger i preview. Næste skridt er at teste "Gem" på redigeringssiden, når AET har givet skriveadgang.
-- AET: import af de sidste ca. 508 hoteller med reglerne fra piloten.
+- Unique Travel: forside, hotelliste, hotelkort, prisberegner og redigeringsside er bygget og ligger i preview. Næste skridt er at teste "Gem" på redigeringssiden (skriveadgang er givet).
+- AET: alle 518 hoteller har publicerede priser. Næste skridt er gennemgang og rettelser.
 
 ## Sådan arbejder vi
 
