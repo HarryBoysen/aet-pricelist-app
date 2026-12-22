@@ -347,6 +347,36 @@
   .offer-tags .pill.r { background: #F7DAD7; color: #7A2A22; font-weight: 600; }
   .p3 .chip { display: inline-block; font-size: 11.5px; padding: 2px 8px; border-radius: 999px; background: #F3EDDC; border: none; color: #241D14; margin: 0 4px 4px 0; cursor: default; }
   .cbq { background: #FBF0C7; border-radius: 8px; padding: 8px 12px; margin-top: 12px; }
+  /* Globe hero */
+  .ghero { position: relative; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr) 470px; align-items: center; gap: 12px;
+    margin: 6px 0 26px; padding: 34px 36px; border-radius: 18px; color: #FFF4E6;
+    background: radial-gradient(ellipse at 75% 45%, #3A3226 0%, #241D14 45%, #15110B 100%); }
+  .gstars { position: absolute; inset: 0; pointer-events: none; }
+  .gstars i { position: absolute; border-radius: 50%; background: #FFF4E6; opacity: .5; animation: gtw 4.5s ease-in-out infinite; }
+  @keyframes gtw { 0%, 100% { opacity: .15; } 50% { opacity: .75; } }
+  .gtext { position: relative; z-index: 1; }
+  .geyebrow { font-size: 11.5px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #E8B98A; }
+  .gtitle { font-family: Fraunces, Georgia, serif; font-size: 40px; line-height: 1.08; font-weight: 600; margin: 10px 0 10px; color: #FFF4E6; }
+  .glead { margin: 0 0 22px; font-size: 14.5px; line-height: 1.55; color: #E7DCC6; max-width: 440px; }
+  .gflags { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; max-width: 520px; }
+  .gflag { all: unset; cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 8px 12px 8px 8px; border-radius: 999px;
+    background: rgba(255,244,230,.06); border: 1px solid rgba(255,231,207,.16); transition: background .15s, transform .15s, border-color .15s; }
+  .gflag:hover, .gflag:focus-visible { background: rgba(255,244,230,.13); border-color: rgba(232,185,138,.6); transform: translateY(-1px); }
+  .gflag:focus-visible { outline: 2px solid #E8B98A; outline-offset: 2px; }
+  .gflagimg { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; flex: none;
+    box-shadow: 0 0 0 2px rgba(255,244,230,.85), 0 4px 12px rgba(0,0,0,.45), inset 0 0 0 1px rgba(0,0,0,.2); }
+  .gflag b { display: block; font-size: 14px; font-weight: 600; color: #FFF4E6; }
+  .gflag small { display: block; font-size: 11.5px; color: #CDBF9C; font-family: "IBM Plex Mono", monospace; }
+  .gglobe { position: relative; z-index: 1; }
+  .gglobe svg { display: block; width: 100%; height: auto; touch-action: none; cursor: grab; }
+  .gglobe svg.dragging { cursor: grabbing; }
+  .gglobe.gfail svg { display: none; }
+  .ghint { position: absolute; bottom: 2px; left: 0; right: 0; text-align: center; font-size: 11px; color: #A8997C; letter-spacing: .04em; }
+  .gpin .gring { animation: gping 2.4s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+  @keyframes gping { 0% { transform: scale(1); opacity: .9; } 100% { transform: scale(3.2); opacity: 0; } }
+  .cflag { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; vertical-align: -3px; margin-right: 9px; box-shadow: 0 0 0 1px #E7DEC7; }
+  @media (prefers-reduced-motion: reduce) { .gstars i, .gpin .gring { animation: none; } }
+  @media (max-width: 900px) { .ghero { grid-template-columns: minmax(0, 1fr); padding: 26px 22px; } .gglobe { max-width: 420px; margin: 0 auto; width: 100%; } .gtitle { font-size: 32px; } }
   /* Countries front page: no board in the design; built from the Hotel list design's type, colours and cards */
   .hsec { font-size: 15px; font-weight: 600; color: #73654E; text-transform: uppercase; letter-spacing: .04em; margin: 0 0 10px; }
   .hsecrow { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin: 30px 0 10px; }
@@ -475,6 +505,16 @@
 <main>
   <div id="countryHome" class="hidden">
     <header class="dhead"><div class="dtitle"><h1>AET price list</h1><span class="sub">Hotels, excursions and transport from Asia Evolution Tour · agent rates, before your margin</span></div></header>
+    <section class="ghero" aria-label="Countries with AET price lists">
+      <div class="gstars" aria-hidden="true"></div>
+      <div class="gtext">
+        <span class="geyebrow">Asia Evolution Tour · price list</span>
+        <h2 class="gtitle" id="gTitle">Where are we going?</h2>
+        <p class="glead" id="gLead"></p>
+        <div class="gflags" id="gFlags"></div>
+      </div>
+      <div class="gglobe"><svg id="globe" viewBox="0 0 520 520" role="img" aria-label="Globe with the countries AET has price lists for"></svg><span class="ghint" aria-hidden="true">Drag to turn the globe</span></div>
+    </section>
     <h2 class="hsec">Countries</h2>
     <div class="cgrid" id="countryCards"></div>
     <div id="checkedBox"></div>
@@ -746,6 +786,137 @@ function showView() {
   document.getElementById("hotelList").classList.toggle("hidden", home);
   if (home) renderHome(); else renderAll();
 }
+// ---- Globe hero on the front page. Map: Natural Earth via world-atlas (ISC), the same source as Kompas. Flags: flag-icons (MIT). ----
+const COUNTRY_GEO = { Thailand: ["764", "th"], Vietnam: ["704", "vn"], Cambodia: ["116", "kh"], Laos: ["418", "la"], Indonesia: ["360", "id"], Bali: ["360", "id"], "Sri Lanka": ["144", "lk"], Malaysia: ["458", "my"], Myanmar: ["104", "mm"], Philippines: ["608", "ph"] };
+function flagImg(c, cls) {
+  const g = COUNTRY_GEO[c];
+  return g ? `<img class="${cls}" src="https://cdn.jsdelivr.net/gh/lipis/flag-icons@7.2.3/flags/1x1/${g[1]}.svg" alt="" loading="lazy">` : "";
+}
+let globeState = null;
+const LABEL_SPOT = { Thailand: [-1, -26], Vietnam: [1, -30], Cambodia: [1, 18], Laos: [1, -52], "Sri Lanka": [-1, 10], Indonesia: [1, 30], Malaysia: [-1, 30] };
+async function renderGlobeHero(cs) {
+  const openCountry = c => { state.country = c; state.dest = ""; state.open = ""; writeHash(); showView(); window.scrollTo(0, 0); };
+  const stats = cs.map(c => ({ c, n: allHotels.filter(h => countryOf(h) === c && statusKey(h) !== "_hidden").length }));
+  const total = stats.reduce((a, b) => a + b.n, 0);
+  document.getElementById("gLead").textContent = `${total} hotels in ${cs.length} countries, with AET's agent rates, offers and rules. Pick a country on the globe or below.`;
+  document.getElementById("gFlags").innerHTML = stats.map(({ c, n }) =>
+    `<button type="button" class="gflag" data-c="${esc(c)}">${flagImg(c, "gflagimg")}<span><b>${esc(c)}</b><small>${n} hotels</small></span></button>`).join("");
+  document.querySelectorAll(".gflag").forEach(b => {
+    b.addEventListener("click", () => openCountry(b.dataset.c));
+    b.addEventListener("mouseenter", () => globeState?.focus(b.dataset.c));
+    b.addEventListener("mouseleave", () => globeState?.focus(null));
+  });
+  const svg = document.getElementById("globe");
+  if (globeState) { globeState.setCountries(cs); return; }
+  globeState = { focus() {}, setCountries() {} };
+  try {
+    const [d3, topo, world] = await Promise.all([
+      import("https://cdn.jsdelivr.net/npm/d3-geo@3.1.1/+esm"),
+      import("https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/+esm"),
+      fetch("https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-110m.json").then(r => r.json()),
+    ]);
+    const lands = topo.feature(world, world.objects.countries).features;
+    const R = 248, C = 260;
+    const proj = d3.geoOrthographic().scale(R).translate([C, C]).clipAngle(90).precision(0.6);
+    const path = d3.geoPath(proj);
+    const grat = d3.geoGraticule10();
+    const NS = "http://www.w3.org/2000/svg";
+    const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); Object.entries(attrs).forEach(([k, v]) => e.setAttribute(k, v)); parent && parent.appendChild(e); return e; };
+    svg.innerHTML = `<defs>
+      <radialGradient id="gOcean" cx="38%" cy="32%" r="75%"><stop offset="0" stop-color="#4F7480"/><stop offset=".55" stop-color="#2C4851"/><stop offset="1" stop-color="#16262C"/></radialGradient>
+      <radialGradient id="gGlow" cx="50%" cy="50%" r="50%"><stop offset=".86" stop-color="#E8B98A" stop-opacity=".0"/><stop offset=".92" stop-color="#E8B98A" stop-opacity=".22"/><stop offset="1" stop-color="#E8B98A" stop-opacity="0"/></radialGradient>
+      <radialGradient id="gShade" cx="35%" cy="30%" r="80%"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".42"/></radialGradient>
+      <filter id="gBlur"><feGaussianBlur stdDeviation="3"/></filter></defs>`;
+    el("circle", { cx: C, cy: C, r: R + 22, fill: "url(#gGlow)" }, svg);
+    el("circle", { cx: C, cy: C, r: R, fill: "url(#gOcean)" }, svg);
+    const gGrat = el("path", { fill: "none", stroke: "#FFFFFF", "stroke-opacity": ".07", "stroke-width": ".6" }, svg);
+    const gLand = el("g", { fill: "#CFC4A6", stroke: "#2C4851", "stroke-width": ".35" }, svg);
+    const gHiGlow = el("g", { fill: "#F0A060", filter: "url(#gBlur)", opacity: ".55" }, svg);
+    const gHi = el("g", { fill: "#E3894A", stroke: "#FFE7CF", "stroke-width": ".8" }, svg);
+    el("circle", { cx: C, cy: C, r: R, fill: "url(#gShade)", "pointer-events": "none" }, svg);
+    const gPins = el("g", {}, svg);
+    const landPaths = lands.map(f => el("path", {}, gLand));
+    let aet = [], hiPaths = [], glowPaths = [], pins = [], focused = null;
+    function setCountries(list) {
+      const ids = new Map();
+      list.forEach(c => { const g = COUNTRY_GEO[c]; if (g && !ids.has(g[0])) ids.set(g[0], c); });
+      aet = lands.filter(f => ids.has(String(f.id).padStart(3, "0"))).map(f => ({ f, c: ids.get(String(f.id).padStart(3, "0")) }));
+      gHi.innerHTML = ""; gHiGlow.innerHTML = ""; gPins.innerHTML = "";
+      hiPaths = aet.map(a => { const p = el("path", { style: "cursor:pointer" }, gHi); p.addEventListener("click", () => openCountry(a.c)); const t = el("title", {}, p); t.textContent = a.c; return p; });
+      glowPaths = aet.map(() => el("path", {}, gHiGlow));
+      pins = aet.map(a => {
+        const g = el("g", { class: "gpin", style: "cursor:pointer" }, gPins);
+        g.addEventListener("click", () => openCountry(a.c));
+        el("circle", { r: 5, fill: "#FFF4E6", stroke: "#A85221", "stroke-width": 2 }, g);
+        const ring = el("circle", { r: 5, fill: "none", stroke: "#FFE1C2", "stroke-width": 1.5, class: "gring" }, g);
+        // Fixed label spots so neighbours (Thailand, Cambodia, Vietnam) never cover each other.
+        const [side, dy] = LABEL_SPOT[a.c] || [1, -18];
+        const w = 18 + a.c.length * 7.2, lx = side > 0 ? 26 : -26 - w;
+        el("path", { d: `M0 0 L${side * 20} ${dy}`, stroke: "rgba(255,231,207,.55)", "stroke-width": 1, fill: "none" }, g);
+        const lab = el("g", { class: "glab" }, g);
+        el("rect", { x: lx, y: dy - 11, rx: 11, height: 22, width: w, fill: "rgba(22,18,12,.82)", stroke: "rgba(255,231,207,.4)" }, lab);
+        const t = el("text", { x: lx + 9, y: dy + 4.5, fill: "#FFF4E6", "font-size": 12.5, "font-weight": 600, "font-family": "Inter, sans-serif" }, lab); t.textContent = a.c;
+        return { g, ring, centroid: a.c === "Indonesia" ? [113.5, -2.5] : d3.geoCentroid(a.f), c: a.c };
+      });
+      draw();
+    }
+    let rot = [-98, -8, 0], target = null, dragging = false, last = 0, t0 = performance.now();
+    function draw() {
+      proj.rotate(rot);
+      gGrat.setAttribute("d", path(grat) || "");
+      lands.forEach((f, i) => landPaths[i].setAttribute("d", path(f) || ""));
+      aet.forEach((a, i) => { const d = path(a.f) || ""; hiPaths[i].setAttribute("d", d); glowPaths[i].setAttribute("d", d); hiPaths[i].setAttribute("fill", focused && focused !== a.c ? "#B9774A" : "#E3894A"); });
+      const center = [-rot[0], -rot[1]];
+      pins.forEach((p, i) => {
+        const vis = d3.geoDistance(p.centroid, center) < 1.45;
+        const [x, y] = proj(p.centroid);
+        p.g.setAttribute("transform", `translate(${x},${y})`);
+        p.g.style.display = vis ? "" : "none";
+        p.g.setAttribute("opacity", focused && focused !== p.c ? ".45" : "1");
+      });
+    }
+    function frame(now) {
+      const dt = Math.min(50, now - (last || now)); last = now;
+      if (!dragging) {
+        if (target) {
+          rot[0] += (target[0] - rot[0]) * 0.08; rot[1] += (target[1] - rot[1]) * 0.08;
+        } else if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          // A slow sway over South and Southeast Asia, so every AET country passes the front.
+          const k = (now - t0) / 1000;
+          rot[0] += ((-98 + Math.sin(k * 0.16) * 12) - rot[0]) * 0.02 * dt / 16;
+          rot[1] += ((-8 + Math.sin(k * 0.11) * 4) - rot[1]) * 0.02 * dt / 16;
+        }
+        draw();
+      }
+      if (document.body.contains(svg)) requestAnimationFrame(frame);
+    }
+    globeState = {
+      setCountries,
+      focus(c) {
+        focused = c;
+        const p = pins.find(x => x.c === c);
+        target = p ? [-p.centroid[0], -p.centroid[1] * 0.7] : null;
+        draw();
+      },
+    };
+    let start = null;
+    svg.addEventListener("pointerdown", e => { dragging = true; start = [e.clientX, e.clientY, rot[0], rot[1]]; svg.setPointerCapture(e.pointerId); svg.classList.add("dragging"); });
+    svg.addEventListener("pointermove", e => {
+      if (!dragging) return;
+      rot[0] = start[2] + (e.clientX - start[0]) * 0.35;
+      rot[1] = Math.max(-60, Math.min(60, start[3] - (e.clientY - start[1]) * 0.35));
+      draw();
+    });
+    const end = () => { dragging = false; svg.classList.remove("dragging"); t0 = performance.now() - 0; };
+    svg.addEventListener("pointerup", end); svg.addEventListener("pointercancel", end);
+    setCountries(cs);
+    requestAnimationFrame(frame);
+  } catch (e) {
+    console.warn("globe failed", e);
+    svg.closest(".gglobe").classList.add("gfail");
+  }
+}
+
 function renderHome() {
   const cs = countryList();
   document.getElementById("countryCards").innerHTML = cs.map(c => {
@@ -756,13 +927,19 @@ function renderHome() {
     const pct = hs.length ? Math.max(checked ? 3 : 0, Math.round(checked / hs.length * 100)) : 0;
     const shown = ds.slice(0, 6).map(d => d.name);
     return `<button class="ccard2" type="button" data-c="${esc(c)}">
-      <span class="ctop"><span class="cname">${esc(c)}</span><span class="carrow" aria-hidden="true">→</span></span>
+      <span class="ctop"><span class="cname">${flagImg(c, "cflag")}${esc(c)}</span><span class="carrow" aria-hidden="true">→</span></span>
       <span class="cdests">${esc(shown.join(", "))}${ds.length > shown.length ? ` <span class="more">+${ds.length - shown.length} more</span>` : ""}</span>
       <span class="cnums"><span><b>${hs.length}</b>hotels</span><span><b>${first}</b>first choice</span><span><b>${ds.length}</b>destinations</span></span>
       <span class="cprog"><span class="cbar"><i style="width:${pct}%"></i></span><span class="ctxt">${checked ? `<b>${checked}</b> of ${hs.length} checked by AET` : "None checked by AET yet"}</span></span>
       <span class="cprods"><span class="ctag on">Hotels</span><span class="ctag">Excursions · coming</span><span class="ctag">Transport · coming</span></span>
     </button>`;
   }).join("");
+  const st = document.querySelector(".gstars");
+  if (st && !st.childElementCount) st.innerHTML = Array.from({ length: 90 }, (_, i) => {
+    const x = (i * 37.7) % 100, y = (i * 61.3 + i * i * 0.7) % 100, sz = i % 9 === 0 ? 2.4 : i % 3 === 0 ? 1.6 : 1;
+    return `<i style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%;width:${sz}px;height:${sz}px;animation-delay:${(i % 13) * 0.37}s"></i>`;
+  }).join("");
+  renderGlobeHero(cs);
   document.querySelectorAll(".ccard2").forEach(b => b.addEventListener("click", () => {
     state.country = b.dataset.c; state.dest = ""; state.open = ""; writeHash(); showView(); window.scrollTo(0, 0);
   }));
