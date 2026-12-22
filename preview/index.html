@@ -1465,7 +1465,7 @@ async function renderHotelCard(hotelId, content) {
 
   function extraBedFor(rt) {
     // Adult extra bed: a room rule (extra_bed without an age range) or an extra_bed_adult rate.
-    const ruleAmts = rules.filter(ru => ru.type === "extra_bed" && ru.amount != null && ru.age_from == null && ru.age_to == null &&
+    const ruleAmts = rules.filter(ru => ru.type === "extra_bed" && ru.amount != null && ru.age_from == null && ru.age_to == null && (!ru.date_to || ru.date_to >= today) &&
       (!(ru.room_type_ids && ru.room_type_ids.length) || ru.room_type_ids.includes(rt.id))).map(ru => Number(ru.amount));
     const rateAmts = (ratesByRoom[rt.id] || []).filter(r => r.occupancy === "extra_bed_adult" && r.amount != null && r.rate_periods.date_to >= today).map(r => Number(r.amount));
     const all = [...new Set([...ruleAmts, ...rateAmts])];
@@ -1678,10 +1678,12 @@ async function renderHotelCard(hotelId, content) {
     if (maxP != null && persons > maxP) err("Too many people", `${rt.name} takes max ${maxP} people (${maxShort(rt)}).`);
     if (rt.max_adults != null && adults > rt.max_adults) err("Too many adults", `${rt.name} takes max ${rt.max_adults} adults.`);
 
+    // Extra bed and child prices must be the ones valid on the check-in date, never an old season's.
+    const onCheckin = ru => (!ru.date_from || ru.date_from <= checkin) && (!ru.date_to || ru.date_to >= checkin);
     // Room price per night
-    const ageRule = (type, age) => rules.find(ru => ru.type === type && ru.amount != null && (ru.age_from ?? 0) <= age && (ru.age_to ?? 99) >= age &&
+    const ageRule = (type, age) => rules.find(ru => ru.type === type && ru.amount != null && onCheckin(ru) && (ru.age_from ?? 0) <= age && (ru.age_to ?? 99) >= age &&
       (ru.age_from != null || ru.age_to != null) && (!(ru.room_type_ids && ru.room_type_ids.length) || ru.room_type_ids.includes(rt.id)));
-    const adultBed = rules.find(ru => ru.type === "extra_bed" && ru.amount != null && ru.age_from == null && ru.age_to == null &&
+    const adultBed = rules.find(ru => ru.type === "extra_bed" && ru.amount != null && ru.age_from == null && ru.age_to == null && onCheckin(ru) &&
       (!(ru.room_type_ids && ru.room_type_ids.length) || ru.room_type_ids.includes(rt.id)));
     let roomTotal = 0, extrasTotal = 0, missing = 0, basis = "";
     const nightly = [];
