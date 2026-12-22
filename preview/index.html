@@ -1709,7 +1709,10 @@ async function renderHotelCard(hotelId, content) {
       if (flag) flagCount++;
       const mp = r => r && r.meal_plan && r.meal_plan !== "BB" ? ` ${esc(r.meal_plan)}` : "";
       const dbCell = db ? `${fmtNum(db.amount)}${mp(db)}${db.occupancy === "per_unit" ? `<div class="msub">${esc(occText(db))}</div>` : ""}${rest.map(o => `<div class="msub">${esc(occText(o))} ${fmtNum(o.amount)}</div>`).join("")}` : (rest.length ? rest.map(o => `<div>${esc(occText(o))} ${fmtNum(o.amount)}</div>`).join("") : "–");
-      return `<tr${p.past ? ' class="past"' : ""}><td>${esc(rt.name)}</td>${dates}<td class="n${flag ? " mflag" : ""}"${flag ? ` title="${esc(flag)}"` : ""}>${sg ? fmtNum(sg.amount) + mp(sg) : "–"}</td><td class="n${flag ? " mflag" : ""}">${dbCell}</td><td class="n">${extraBedIn(rt, list, p)}</td><td class="n">${esc(maxPeople(rt))}</td></tr>`;
+      // Prices per number of people (3 or more priced): list them all as 1p, 2p, 3p in one cell.
+      const perPerson = main.some(r => ["triple", "quad", "quint", "hex"].includes(r.occupancy) && r.amount != null);
+      const listCell = perPerson ? main.filter(r => r.amount != null).map(o => `<div class="msub">${esc(occText(o))} ${fmtNum(o.amount)}${mp(o)}</div>`).join("") : "";
+      return `<tr${p.past ? ' class="past"' : ""}><td>${esc(rt.name)}</td>${dates}<td class="n${flag ? " mflag" : ""}"${flag ? ` title="${esc(flag)}"` : ""}>${perPerson ? "–" : sg ? fmtNum(sg.amount) + mp(sg) : "–"}</td><td class="n${flag ? " mflag" : ""}">${perPerson ? listCell : dbCell}</td><td class="n">${extraBedIn(rt, list, p)}</td><td class="n">${esc(maxPeople(rt))}</td></tr>`;
     }).filter(Boolean);
     if (!lines.length) {
       // Imported placeholder period (2020 to 2099): show as one "On request" line, as the suites in the design.
