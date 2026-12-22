@@ -1455,7 +1455,9 @@ function openProfileEditor(hotel, onSaved) {
       else if (val === "") val = null;
       patch[k] = val;
     });
-    patch.suitable_for = [...wrap.querySelectorAll(".pe-suit.on")].map(b => b.dataset.s);
+    const picked = [...wrap.querySelectorAll(".pe-suit.on")].map(b => b.dataset.s);
+    // Nothing picked stays empty (null) instead of writing an empty list.
+    patch.suitable_for = picked.length ? picked : (Array.isArray(hotel.suitable_for) && hotel.suitable_for.length ? [] : hotel.suitable_for ?? null);
     btn.disabled = true; msg.className = "pe-msg"; msg.textContent = "Saving...";
     const { data, error } = await sb.from("hotels").update(patch).eq("id", hotel.id).select("id");
     if (error || !data?.length) {
