@@ -1513,7 +1513,7 @@ async function renderHotelCard(hotelId, content) {
     const byPeriod = new Map();
     all.forEach(r => { const k = pkey(r); if (!byPeriod.has(k)) byPeriod.set(k, []); byPeriod.get(k).push(r); });
     const facts = [rt.room_count ? `${rt.room_count} rooms` : "", rt.size_m2 ? `${rt.size_m2} m²` : "", rt.beds || ""].filter(Boolean).join(" · ");
-    const head = `<tr class="room"><td colspan="7">${esc(rt.name)}${facts ? ` <span style="font-weight:400;color:#73654E">· ${esc(facts)}</span>` : ""}</td></tr>`;
+    const head = `<tr class="room"><td colspan="7">${esc(rt.name)}${facts ? ` <span style="font-weight:400;color:#73654E">· ${esc(facts)}</span>` : ""}${rt.notes ? `<div class="msub" style="font-weight:600;color:#6B5711;white-space:pre-line">${esc(rt.notes.replace(/\{\{\w:([\s\S]*?)\}\}/g, "$1").trim())}</div>` : ""}</td></tr>`;
     const lines = periods.map(p => {
       const list = (byPeriod.get(p.key) || []).slice().sort((a, b) => (OCC_ORDER[a.occupancy] || 9) - (OCC_ORDER[b.occupancy] || 9) || (a.pax || 0) - (b.pax || 0));
       const main = list.filter(r => !String(r.occupancy).startsWith("extra"));
