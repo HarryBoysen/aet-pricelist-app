@@ -350,23 +350,23 @@
   /* Globe hero */
   .ghero { position: relative; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr) 470px; align-items: center; gap: 12px;
     margin: 6px 0 26px; padding: 34px 36px; border-radius: 18px; color: #FFF4E6;
-    background: radial-gradient(ellipse at 75% 45%, #3A3226 0%, #241D14 45%, #15110B 100%); }
+    background: radial-gradient(ellipse at 75% 45%, #0B6B6D 0%, #004E50 42%, #002B2C 100%); }
   .gstars { position: absolute; inset: 0; pointer-events: none; }
-  .gstars i { position: absolute; border-radius: 50%; background: #FFF4E6; opacity: .5; animation: gtw 4.5s ease-in-out infinite; }
+  .gstars i { position: absolute; border-radius: 50%; background: #F2E3C2; opacity: .5; animation: gtw 4.5s ease-in-out infinite; }
   @keyframes gtw { 0%, 100% { opacity: .15; } 50% { opacity: .75; } }
   .gtext { position: relative; z-index: 1; }
-  .geyebrow { font-size: 11.5px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #E8B98A; }
+  .geyebrow { font-size: 11.5px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #DCB97D; }
   .gtitle { font-family: Fraunces, Georgia, serif; font-size: 40px; line-height: 1.08; font-weight: 600; margin: 10px 0 10px; color: #FFF4E6; }
-  .glead { margin: 0 0 22px; font-size: 14.5px; line-height: 1.55; color: #E7DCC6; max-width: 440px; }
+  .glead { margin: 0 0 22px; font-size: 14.5px; line-height: 1.55; color: #D6E6E4; max-width: 440px; }
   .gflags { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; max-width: 520px; }
   .gflag { all: unset; cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 8px 12px 8px 8px; border-radius: 999px;
-    background: rgba(255,244,230,.06); border: 1px solid rgba(255,231,207,.16); transition: background .15s, transform .15s, border-color .15s; }
-  .gflag:hover, .gflag:focus-visible { background: rgba(255,244,230,.13); border-color: rgba(232,185,138,.6); transform: translateY(-1px); }
-  .gflag:focus-visible { outline: 2px solid #E8B98A; outline-offset: 2px; }
+    background: rgba(255,255,255,.07); border: 1px solid rgba(220,185,125,.35); transition: background .15s, transform .15s, border-color .15s; }
+  .gflag:hover, .gflag:focus-visible { background: rgba(255,255,255,.14); border-color: #DCB97D; transform: translateY(-1px); }
+  .gflag:focus-visible { outline: 2px solid #DCB97D; outline-offset: 2px; }
   .gflagimg { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; flex: none;
     box-shadow: 0 0 0 2px rgba(255,244,230,.85), 0 4px 12px rgba(0,0,0,.45), inset 0 0 0 1px rgba(0,0,0,.2); }
   .gflag b { display: block; font-size: 14px; font-weight: 600; color: #FFF4E6; }
-  .gflag small { display: block; font-size: 11.5px; color: #CDBF9C; font-family: "IBM Plex Mono", monospace; }
+  .gflag small { display: block; font-size: 11.5px; color: #B0C8C9; font-family: "IBM Plex Mono", monospace; }
   .gglobe { position: relative; z-index: 1; }
   .gglobe svg { display: block; width: 100%; height: auto; }
   .gglobe svg.dragging { cursor: grabbing; }
@@ -823,16 +823,16 @@ async function renderGlobeHero(cs) {
     const NS = "http://www.w3.org/2000/svg";
     const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); Object.entries(attrs).forEach(([k, v]) => e.setAttribute(k, v)); parent && parent.appendChild(e); return e; };
     svg.innerHTML = `<defs>
-      <radialGradient id="gOcean" cx="38%" cy="32%" r="75%"><stop offset="0" stop-color="#4F7480"/><stop offset=".55" stop-color="#2C4851"/><stop offset="1" stop-color="#16262C"/></radialGradient>
-      <radialGradient id="gGlow" cx="50%" cy="50%" r="50%"><stop offset=".86" stop-color="#E8B98A" stop-opacity=".0"/><stop offset=".92" stop-color="#E8B98A" stop-opacity=".22"/><stop offset="1" stop-color="#E8B98A" stop-opacity="0"/></radialGradient>
+      <radialGradient id="gOcean" cx="38%" cy="32%" r="75%"><stop offset="0" stop-color="#8FC3C1"/><stop offset=".5" stop-color="#4A8E8F"/><stop offset="1" stop-color="#1D5E60"/></radialGradient>
+      <radialGradient id="gGlow" cx="50%" cy="50%" r="50%"><stop offset=".86" stop-color="#E6F2EF" stop-opacity=".0"/><stop offset=".92" stop-color="#E6F2EF" stop-opacity=".28"/><stop offset="1" stop-color="#E6F2EF" stop-opacity="0"/></radialGradient>
       <radialGradient id="gShade" cx="35%" cy="30%" r="80%"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".42"/></radialGradient>
       <filter id="gBlur"><feGaussianBlur stdDeviation="3"/></filter></defs>`;
     el("circle", { cx: C, cy: C, r: R + 22, fill: "url(#gGlow)" }, svg);
     el("circle", { cx: C, cy: C, r: R, fill: "url(#gOcean)" }, svg);
     const gGrat = el("path", { fill: "none", stroke: "#FFFFFF", "stroke-opacity": ".07", "stroke-width": ".6" }, svg);
-    const gLand = el("g", { fill: "#CFC4A6", stroke: "#2C4851", "stroke-width": ".35" }, svg);
-    const gHiGlow = el("g", { fill: "#F0A060", filter: "url(#gBlur)", opacity: ".55" }, svg);
-    const gHi = el("g", { fill: "#E3894A", stroke: "#FFE7CF", "stroke-width": ".8" }, svg);
+    const gLand = el("g", { fill: "#EDE7D9", stroke: "#4A8E8F", "stroke-width": ".35" }, svg);
+    const gHiGlow = el("g", { fill: "#F2C77E", filter: "url(#gBlur)", opacity: ".6" }, svg);
+    const gHi = el("g", { fill: "#D3A75D", stroke: "#FFF4DC", "stroke-width": ".8" }, svg);
     el("circle", { cx: C, cy: C, r: R, fill: "url(#gShade)", "pointer-events": "none" }, svg);
     const gPins = el("g", {}, svg);
     const landPaths = lands.map(f => el("path", {}, gLand));
@@ -847,14 +847,14 @@ async function renderGlobeHero(cs) {
       pins = aet.map(a => {
         const g = el("g", { class: "gpin", style: "cursor:pointer" }, gPins);
         g.addEventListener("click", () => openCountry(a.c));
-        el("circle", { r: 5, fill: "#FFF4E6", stroke: "#A85221", "stroke-width": 2 }, g);
-        const ring = el("circle", { r: 5, fill: "none", stroke: "#FFE1C2", "stroke-width": 1.5, class: "gring" }, g);
+        el("circle", { r: 5, fill: "#FFFFFF", stroke: "#004E50", "stroke-width": 2 }, g);
+        const ring = el("circle", { r: 5, fill: "none", stroke: "#F2D9A8", "stroke-width": 1.5, class: "gring" }, g);
         // Fixed label spots so neighbours (Thailand, Cambodia, Vietnam) never cover each other.
         const [side, dy] = LABEL_SPOT[a.c] || [1, -18];
         const w = 18 + a.c.length * 7.2, lx = side > 0 ? 26 : -26 - w;
-        el("path", { d: `M0 0 L${side * 20} ${dy}`, stroke: "rgba(255,231,207,.55)", "stroke-width": 1, fill: "none" }, g);
+        el("path", { d: `M0 0 L${side * 20} ${dy}`, stroke: "rgba(242,217,168,.75)", "stroke-width": 1, fill: "none" }, g);
         const lab = el("g", { class: "glab" }, g);
-        el("rect", { x: lx, y: dy - 11, rx: 11, height: 22, width: w, fill: "rgba(22,18,12,.82)", stroke: "rgba(255,231,207,.4)" }, lab);
+        el("rect", { x: lx, y: dy - 11, rx: 11, height: 22, width: w, fill: "rgba(0,43,44,.88)", stroke: "rgba(220,185,125,.55)" }, lab);
         const t = el("text", { x: lx + 9, y: dy + 4.5, fill: "#FFF4E6", "font-size": 12.5, "font-weight": 600, "font-family": "Inter, sans-serif" }, lab); t.textContent = a.c;
         return { g, ring, centroid: a.c === "Indonesia" ? [113.5, -2.5] : d3.geoCentroid(a.f), c: a.c };
       });
@@ -865,10 +865,12 @@ async function renderGlobeHero(cs) {
       proj.rotate(rot);
       gGrat.setAttribute("d", path(grat) || "");
       lands.forEach((f, i) => landPaths[i].setAttribute("d", path(f) || ""));
-      aet.forEach((a, i) => { const d = path(a.f) || ""; hiPaths[i].setAttribute("d", d); glowPaths[i].setAttribute("d", d); hiPaths[i].setAttribute("fill", focused && focused !== a.c ? "#B9774A" : "#E3894A"); });
+      aet.forEach((a, i) => { const d = path(a.f) || ""; hiPaths[i].setAttribute("d", d); glowPaths[i].setAttribute("d", d); hiPaths[i].setAttribute("fill", focused && focused !== a.c ? "#B89257" : "#D3A75D"); });
       const center = [-rot[0], -rot[1]];
       pins.forEach((p, i) => {
-        const vis = d3.geoDistance(p.centroid, center) < 1.45;
+        const dist = d3.geoDistance(p.centroid, center), vis = dist < 1.45;
+        // Name tags only while the country faces us, so they never run off the globe at the edge.
+        p.g.querySelectorAll(".glab, path").forEach(n => n.style.display = dist < 1.1 ? "" : "none");
         const [x, y] = proj(p.centroid);
         p.g.setAttribute("transform", `translate(${x},${y})`);
         p.g.style.display = vis ? "" : "none";
@@ -881,10 +883,9 @@ async function renderGlobeHero(cs) {
         if (target) {
           rot[0] += (target[0] - rot[0]) * 0.08; rot[1] += (target[1] - rot[1]) * 0.08;
         } else if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-          // A slow sway over South and Southeast Asia, so every AET country passes the front.
-          const k = (now - t0) / 1000;
-          rot[0] += ((-98 + Math.sin(k * 0.16) * 12) - rot[0]) * 0.02 * dt / 16;
-          rot[1] += ((-8 + Math.sin(k * 0.11) * 4) - rot[1]) * 0.02 * dt / 16;
+          // The earth turns slowly all the way round, about once a minute.
+          rot[0] = (rot[0] + dt * 0.006) % 360;
+          rot[1] += (-8 - rot[1]) * 0.02;
         }
         draw();
       }
@@ -895,7 +896,8 @@ async function renderGlobeHero(cs) {
       focus(c) {
         focused = c;
         const p = pins.find(x => x.c === c);
-        target = p ? [-p.centroid[0], -p.centroid[1] * 0.7] : null;
+        // Turn the short way to the country.
+        if (p) { const want = -p.centroid[0]; const d = ((want - rot[0]) % 360 + 540) % 360 - 180; target = [rot[0] + d, -p.centroid[1] * 0.7]; } else target = null;
         draw();
       },
     };
