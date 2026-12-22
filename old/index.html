@@ -1,0 +1,1118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AET Pricelist</title>
+<style>
+  :root {
+    --ink: #1a1d23; --ink-faint: #6b7280; --bg: #f7f7f8; --card: #ffffff;
+    --border: #e5e7eb; --accent: #0f766e; --danger: #b91c1c;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --ink: #e8e8ea; --ink-faint: #9aa0aa; --bg: #15171a; --card: #1e2125;
+      --border: #30343a; --accent: #2dd4bf; --danger: #f87171;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg); color: var(--ink); }
+  header { padding: 14px 16px; border-bottom: 1px solid var(--border); display:flex; align-items:center;
+    justify-content: space-between; gap: 12px; flex-wrap: wrap; background: var(--card); }
+  header h1 { font-size: 18px; margin: 0; }
+  #authBox, #userBox { display:flex; gap:8px; align-items:center; }
+  input, select, button { font-size: 14px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--bg); color: var(--ink); }
+  button { cursor:pointer; background: var(--accent); color: #fff; border: none; }
+  button.secondary { background: var(--bg); color: var(--ink); border: 1px solid var(--border); }
+  main { max-width: 1000px; margin: 0 auto; padding: 16px; }
+  .toolbar { display:flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+  .toolbar input[type=text] { flex: 1; min-width: 200px; }
+  .grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(260px,1fr)); gap: 12px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; cursor:pointer; }
+  .card:hover { border-color: var(--accent); }
+  .card h3 { margin: 0 0 4px; font-size: 15px; }
+  .muted { color: var(--ink-faint); font-size: 13px; }
+  .score { display:inline-block; font-size:12px; background: var(--bg); border:1px solid var(--border);
+    border-radius:6px; padding:2px 6px; margin-right:6px; }
+  #detail { display:none; }
+  #detail.open { display:block; }
+  #hotelList.hidden { display:none; }
+  table { width:100%; border-collapse: collapse; margin: 8px 0 16px; font-size: 13px; }
+  th, td { text-align:left; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+  th { color: var(--ink-faint); font-weight:600; }
+  .back { margin-bottom: 12px; }
+  .section-title { font-size: 14px; font-weight:600; margin: 18px 0 4px; }
+  .note { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; margin: 6px 0; font-size: 13px; }
+  .note.internal { border-left: 3px solid var(--accent); }
+  .price-tbc { color: var(--danger); font-weight: 600; }
+  textarea { width:100%; font-family: inherit; font-size: 13px; padding: 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--ink); }
+  .hidden { display:none !important; }
+  #loginError { color: var(--danger); font-size: 13px; }
+
+  /* Good to know -- styled like Ricko's design: icon badge, title, description, meta line, visibility pill */
+  .gtk-card { display:flex; gap:10px; align-items:flex-start; padding:10px 12px; border-radius:9px; margin-bottom:8px; background: var(--bg); border:1px solid var(--border); }
+  .gtk-icon { flex:none; width:20px; height:20px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:700; color:#fff; margin-top:1px; }
+  .gtk-icon.warning { background:#d97706; }
+  .gtk-icon.tip { background:#2563eb; }
+  .gtk-body { flex:1; min-width:0; }
+  .gtk-title { font-weight:600; font-size:13.5px; }
+  .gtk-desc { font-size:13px; color: var(--ink-faint); margin-top:3px; }
+  .gtk-meta { font-size:11px; color: var(--ink-faint); margin-top:5px; }
+  .gtk-badge { flex:none; font-size:11px; font-weight:600; padding:3px 9px; border-radius:999px; white-space:nowrap; }
+  .gtk-badge.shared { background:#dcfce7; color:#166534; }
+  .gtk-badge.internal { background:#dbeafe; color:#1e40af; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .gtk-badge.shared { background:#14432a; color:#86efac; }
+    :root:not([data-theme="light"]) .gtk-badge.internal { background:#1e3a5c; color:#93c5fd; }
+  }
+
+  /* Hotel header -- choice/stars badges, ratings row, "from" price, location line */
+  .hotel-header { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap; }
+  .hotel-header h2 { margin:0 0 2px; }
+  .hotel-badges { display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin:2px 0 4px; }
+  .choice-badge { font-size:11px; font-weight:600; padding:3px 9px; border-radius:999px; white-space:nowrap; }
+  .choice-badge.first-choice { background:#dcfce7; color:#166534; }
+  .choice-badge.alternative { background:#f1f5f9; color:#475569; }
+  .stars-badge { font-size:11px; font-weight:600; padding:3px 9px; border-radius:999px; background: var(--bg); border:1px solid var(--border); color: var(--ink-faint); white-space:nowrap; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .choice-badge.first-choice { background:#14432a; color:#86efac; }
+    :root:not([data-theme="light"]) .choice-badge.alternative { background:#262b33; color:#aab2bf; }
+  }
+  .rating-block { text-align:right; }
+  .rating-row { display:flex; gap:6px; justify-content:flex-end; flex-wrap:wrap; }
+  .from-price { font-weight:700; font-size:15px; margin-top:4px; }
+  .from-price .unit { font-weight:400; font-size:12px; color: var(--ink-faint); }
+
+  /* Tabs */
+  .tab-nav { display:flex; gap:4px; border-bottom:1px solid var(--border); margin:16px 0 0; flex-wrap:wrap; }
+  .tab-btn { background:none; border:none; color: var(--ink-faint); padding:8px 12px; font-size:13.5px; font-weight:600;
+    border-bottom:2px solid transparent; border-radius:0; cursor:pointer; }
+  .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .tab-panel { padding-top:12px; scroll-margin-top:16px; }
+
+  /* Profile tab */
+  .profile-grid { display:grid; grid-template-columns: 1fr 1fr; gap:16px; margin-top:8px; }
+  .profile-box { font-size:13px; }
+  .profile-box-title { font-size:11px; font-weight:600; color: var(--ink-faint); text-transform:uppercase; letter-spacing:.03em; margin-bottom:6px; }
+  .links-row { display:flex; gap:8px; flex-wrap:wrap; }
+  .link-btn { display:inline-block; font-size:13px; padding:7px 12px; border-radius:8px; border:1px solid var(--border);
+    background: var(--bg); color: var(--ink); text-decoration:none; }
+  .link-btn:hover { border-color: var(--accent); }
+  .link-btn.disabled { opacity:.45; pointer-events:none; }
+
+  /* Offers -- card grid styled like Ricko's design: title + % badge, detail bullets, validity, tags */
+  .offers-grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap:12px; margin-top:8px; }
+  .offer-card { border:1px solid var(--border); border-radius:10px; padding:12px 14px; background: var(--bg); }
+  .offer-head { display:flex; justify-content:space-between; align-items:baseline; gap:8px; margin-bottom:6px; }
+  .offer-title { font-weight:600; font-size:13.5px; }
+  .offer-pct { font-weight:700; font-size:15px; white-space:nowrap; }
+  .offer-details { font-size:12.5px; color: var(--ink-faint); margin-bottom:6px; }
+  .offer-details div { margin-bottom:2px; }
+  .offer-validity { font-size:12px; color: var(--ink-faint); border-top:1px dashed var(--border); padding-top:6px; margin-top:4px; }
+  .offer-validity div { margin-bottom:2px; }
+  .offer-tags { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
+  .offer-tag { font-size:11px; padding:3px 8px; border-radius:999px; white-space:nowrap; }
+  .offer-tag.combinable { background:#dcfce7; color:#166534; border:1px solid #16653433; }
+  .offer-tag.warn { background:none; color: var(--danger); }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .offer-tag.combinable { background:#14432a; color:#86efac; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>AET Pricelist</h1>
+  <div id="authBox">
+    <input type="email" id="loginEmail" placeholder="email">
+    <input type="password" id="loginPassword" placeholder="password">
+    <button id="loginBtn">Log in</button>
+    <button class="secondary" id="forgotBtn" type="button">Forgot password?</button>
+    <span id="loginError"></span>
+  </div>
+  <div id="recoverBox" class="hidden">
+    <span class="muted">Choose a new password:</span>
+    <input type="password" id="newPassword" placeholder="new password">
+    <button id="setNewPasswordBtn">Save password</button>
+    <span id="recoverError"></span>
+  </div>
+  <div id="userBox" class="hidden">
+    <span class="muted" id="whoami"></span>
+    <button class="secondary hidden" id="dqBtn" type="button">Data quality</button>
+    <button class="secondary" id="logoutBtn">Log out</button>
+  </div>
+</header>
+
+<main>
+  <div id="hotelList">
+    <div class="toolbar">
+      <input type="text" id="search" placeholder="Search hotel name...">
+      <select id="countryFilter"><option value="">All countries</option></select>
+      <button class="secondary hidden" id="exportBtn" type="button">Export to Excel</button>
+    </div>
+    <div class="muted" id="listStatus">Log in to see hotels.</div>
+    <div class="grid" id="grid"></div>
+  </div>
+
+  <div id="detail">
+    <button class="secondary back" id="backBtn">&larr; Back to list</button>
+    <div id="detailContent"></div>
+  </div>
+
+  <div id="dataQuality" class="hidden">
+    <button class="secondary back" id="dqBackBtn">&larr; Back to list</button>
+    <h2 style="margin:10px 0 4px;">Data quality warnings</h2>
+    <div class="muted" style="margin-bottom:10px;">
+      Internal only -- flagged for a human glance, not necessarily wrong. Covers all hotels, not just the 10-hotel pilot.
+    </div>
+    <div class="toolbar">
+      <input type="text" id="dqSearch" placeholder="Search hotel or room...">
+      <select id="dqTypeFilter"><option value="">All warning types</option></select>
+    </div>
+    <div class="muted" id="dqStatus">Loading...</div>
+    <table id="dqTable" style="width:100%; border-collapse:collapse;">
+      <thead><tr>
+        <th style="text-align:left; padding:6px 8px; border-bottom:1px solid #ddd;">Hotel</th>
+        <th style="text-align:left; padding:6px 8px; border-bottom:1px solid #ddd;">Room</th>
+        <th style="text-align:left; padding:6px 8px; border-bottom:1px solid #ddd;">Type</th>
+        <th style="text-align:left; padding:6px 8px; border-bottom:1px solid #ddd;">Detail</th>
+      </tr></thead>
+      <tbody id="dqTableBody"></tbody>
+    </table>
+  </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script>
+const SUPABASE_URL = "https://llmkdvyacgnsmydmztle.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable__QPlYvGZ6QLZ-bBnRkT3zQ_7OWUaqwg";
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+let allHotels = [];
+let myOrgIds = [];
+let dqWarnings = [];
+const AET_ORG_ID = "9b7c174e-1afb-4697-9cef-3aaa14f18408";
+
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function fmtMoney(n, cur) {
+  if (n == null) return "–";
+  return new Intl.NumberFormat("en-US", {maximumFractionDigits:0}).format(n) + " " + (cur || "");
+}
+function todayISO() {
+  return new Date().toISOString().slice(0,10);
+}
+function fmtOfferDate(iso) {
+  // "2027-04-01" -> "01 Apr 27" -- the date style used throughout the Offers cards.
+  if (!iso) return "";
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
+  if (!m) return iso;
+  const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  return `${m[3]} ${MON[parseInt(m[2],10)-1] || m[2]} ${m[1].slice(2)}`;
+}
+
+async function refreshAuthUI() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (session) {
+    document.getElementById("authBox").classList.add("hidden");
+    document.getElementById("userBox").classList.remove("hidden");
+    document.getElementById("whoami").textContent = session.user.email;
+    const { data: mems } = await sb.from("memberships").select("org_id").eq("user_id", session.user.id);
+    myOrgIds = (mems || []).map(m => m.org_id);
+    document.getElementById("dqBtn").classList.toggle("hidden", !myOrgIds.includes(AET_ORG_ID));
+    document.getElementById("listStatus").textContent = "Loading hotels...";
+    await loadHotels();
+  } else {
+    document.getElementById("authBox").classList.remove("hidden");
+    document.getElementById("userBox").classList.add("hidden");
+    document.getElementById("dqBtn").classList.add("hidden");
+    document.getElementById("listStatus").textContent = "Log in to see hotels.";
+    document.getElementById("grid").innerHTML = "";
+  }
+}
+
+document.getElementById("loginBtn").addEventListener("click", async () => {
+  const email = document.getElementById("loginEmail").value.trim();
+  const password = document.getElementById("loginPassword").value;
+  document.getElementById("loginError").textContent = "";
+  const { error } = await sb.auth.signInWithPassword({ email, password });
+  if (error) {
+    document.getElementById("loginError").textContent = error.message;
+    return;
+  }
+  await refreshAuthUI();
+});
+document.getElementById("logoutBtn").addEventListener("click", async () => {
+  await sb.auth.signOut();
+  await refreshAuthUI();
+});
+document.getElementById("forgotBtn").addEventListener("click", async () => {
+  const email = document.getElementById("loginEmail").value.trim();
+  if (!email) { document.getElementById("loginError").textContent = "Enter your email above first."; return; }
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: window.location.href });
+  document.getElementById("loginError").textContent = error ? error.message : "Email sent — check your inbox.";
+});
+document.getElementById("setNewPasswordBtn").addEventListener("click", async () => {
+  const password = document.getElementById("newPassword").value;
+  const { error } = await sb.auth.updateUser({ password });
+  if (error) { document.getElementById("recoverError").textContent = error.message; return; }
+  document.getElementById("recoverBox").classList.add("hidden");
+  await refreshAuthUI();
+});
+
+sb.auth.onAuthStateChange((event) => {
+  if (event === "PASSWORD_RECOVERY") {
+    document.getElementById("authBox").classList.add("hidden");
+    document.getElementById("recoverBox").classList.remove("hidden");
+    return;
+  }
+  refreshAuthUI();
+});
+
+async function loadHotels() {
+  const { data, error } = await sb.from("hotels")
+    .select("id,name,area,currency,stars_official,stars_ours,status,assessment,website,booking_url,tripadvisor_url,video_url,guide_url,destinations(name,countries(name)),hotel_scores(source,score,rank,rank_of)")
+    .order("name");
+  if (error) {
+    document.getElementById("listStatus").textContent = "Error: " + error.message;
+    return;
+  }
+  allHotels = data || [];
+  document.getElementById("listStatus").textContent = allHotels.length + " hotels";
+  const countries = [...new Set(allHotels.map(h => h.destinations?.countries?.name).filter(Boolean))].sort();
+  const sel = document.getElementById("countryFilter");
+  sel.innerHTML = '<option value="">All countries</option>' + countries.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
+  renderGrid();
+}
+
+function statusBadgeHtml(h) {
+  if (h.status === "first_choice") return `<span class="choice-badge first-choice">First choice</span>`;
+  if (h.status === "alternative") return `<span class="choice-badge alternative">Second choice</span>`;
+  return "";
+}
+function starsBadgeHtml(h) {
+  const s = h.stars_official ?? h.stars_ours;
+  if (s == null) return "";
+  return `<span class="stars-badge">${esc(String(s))} stars</span>`;
+}
+function ratingPillsHtml(h) {
+  return (h.hotel_scores || []).map(s => {
+    if (s.source === "tripadvisor") {
+      if (s.rank != null) return `<span class="score">#${s.rank}${s.rank_of ? " of " + s.rank_of : ""} Tripadvisor</span>`;
+      if (s.score != null) return `<span class="score">${s.score} Tripadvisor</span>`;
+      return "";
+    }
+    return `<span class="score">${esc(s.source)} ${s.score}</span>`;
+  }).join("");
+}
+
+function renderGrid() {
+  const q = document.getElementById("search").value.trim().toLowerCase();
+  const country = document.getElementById("countryFilter").value;
+  const grid = document.getElementById("grid");
+  const filtered = allHotels.filter(h => {
+    if (q && !h.name.toLowerCase().includes(q)) return false;
+    if (country && h.destinations?.countries?.name !== country) return false;
+    return true;
+  });
+  grid.innerHTML = filtered.map(h => {
+    const scores = ratingPillsHtml(h);
+    const dest = h.destinations ? `${esc(h.destinations.name)}, ${esc(h.destinations.countries?.name || "")}` : "";
+    const badges = statusBadgeHtml(h) + starsBadgeHtml(h);
+    return `<div class="card" data-id="${h.id}">
+      <h3>${esc(h.name)}</h3>
+      <div class="muted">${dest}${h.area ? " · " + esc(h.area) : ""}</div>
+      ${badges ? `<div class="hotel-badges" style="margin-top:4px;">${badges}</div>` : ""}
+      <div style="margin-top:6px;">${scores}</div>
+    </div>`;
+  }).join("");
+  grid.querySelectorAll(".card").forEach(el => {
+    el.addEventListener("click", () => openHotel(el.dataset.id));
+  });
+  document.getElementById("exportBtn").classList.toggle("hidden", !country);
+}
+document.getElementById("search").addEventListener("input", renderGrid);
+document.getElementById("countryFilter").addEventListener("change", renderGrid);
+
+// Point 8 (Ricko's review, 17 Dec 2026) -- Excel export per country, for sending a price
+// list on to a partner (e.g. DANexplore). Only ever includes shared/customer-facing data:
+// published contracts, offers, and hotel_notes with visibility 'shared' -- internal notes
+// and drafts are excluded regardless of who is exporting, since the file leaves the system.
+document.getElementById("exportBtn").addEventListener("click", async () => {
+  const country = document.getElementById("countryFilter").value;
+  if (!country) return;
+  const btn = document.getElementById("exportBtn");
+  const originalLabel = btn.textContent;
+  btn.textContent = "Exporting...";
+  btn.disabled = true;
+  try {
+    await exportCountryToExcel(country);
+  } catch (e) {
+    alert("Export failed: " + e.message);
+  } finally {
+    btn.textContent = originalLabel;
+    btn.disabled = false;
+  }
+});
+
+// A `.in(column, ids)` filter puts every id in the URL -- fine for one hotel, but a country
+// with 100+ hotels (e.g. Thailand has 200+) builds a URL long enough that the server rejects
+// it outright ("Request Header Fields Too Large"). Chunking keeps each request small.
+async function fetchInChunks(buildQuery, ids, chunkSize = 50) {
+  const chunks = [];
+  for (let i = 0; i < ids.length; i += chunkSize) chunks.push(ids.slice(i, i + chunkSize));
+  const results = await Promise.all(chunks.map(buildQuery));
+  for (const r of results) if (r.error) throw new Error(r.error.message);
+  return results.flatMap(r => r.data || []);
+}
+
+async function exportCountryToExcel(country) {
+  const EXPORT_OCC_LABELS = { single: "1 person", double: "2 people", triple: "3 people", quad: "4 people",
+    quint: "5 people", hex: "6 people", extra_bed_adult: "Extra bed (adult)", extra_bed_child: "Extra bed (child)",
+    extra_person: "Extra person", per_unit: "Per room" };
+  const hotelsInCountry = allHotels.filter(h => h.destinations?.countries?.name === country).sort((a,b) => a.name.localeCompare(b.name));
+  const hotelIds = hotelsInCountry.map(h => h.id);
+  if (!hotelIds.length) { alert("No hotels found for " + country); return; }
+
+  const [roomTypes, contracts, notes] = await Promise.all([
+    fetchInChunks(ids => sb.from("room_types").select("id,name,sort_order,hotel_id").in("hotel_id", ids), hotelIds),
+    fetchInChunks(ids => sb.from("contracts").select("id,hotel_id,season_label,valid_from,valid_to").in("hotel_id", ids).eq("status", "published"), hotelIds),
+    fetchInChunks(ids => sb.from("hotel_notes").select("hotel_id,kind,short_text,long_text,room_type_id").in("hotel_id", ids).eq("visibility", "shared").is("archived_at", null), hotelIds),
+  ]);
+  const roomTypeIds = roomTypes.map(r => r.id);
+  const contractIds = contracts.map(c => c.id);
+  const roomTypeById = {}; roomTypes.forEach(r => roomTypeById[r.id] = r);
+  const contractsByHotel = {}; contracts.forEach(c => (contractsByHotel[c.hotel_id] = contractsByHotel[c.hotel_id] || []).push(c));
+
+  const [rates, offers] = await Promise.all([
+    fetchInChunks(ids => sb.from("rates").select("room_type_id,period_id,occupancy,meal_plan,amount,on_request,rate_periods(date_from,date_to)").in("room_type_id", ids), roomTypeIds),
+    fetchInChunks(ids => sb.from("offers").select("contract_id,name,stay_from,stay_to,book_from,book_by,min_nights,benefit_type,benefit_value,benefit_text,combinable_with").in("contract_id", ids), contractIds),
+  ]);
+  const ratesByRoom = {}; rates.forEach(r => (ratesByRoom[r.room_type_id] = ratesByRoom[r.room_type_id] || []).push(r));
+  const offersByContract = {}; offers.forEach(o => (offersByContract[o.contract_id] = offersByContract[o.contract_id] || []).push(o));
+  const notesByHotel = {}; notes.forEach(n => (notesByHotel[n.hotel_id] = notesByHotel[n.hotel_id] || []).push(n));
+
+  const wb = XLSX.utils.book_new();
+  const usedSheetNames = new Set();
+  function sheetName(name) {
+    let base = name.replace(/[\\/?*[\]:]/g, " ").slice(0, 28).trim() || "Hotel";
+    let candidate = base, n = 2;
+    while (usedSheetNames.has(candidate.toLowerCase())) { candidate = `${base} (${n++})`; }
+    usedSheetNames.add(candidate.toLowerCase());
+    return candidate;
+  }
+
+  // Cover sheet: one row per hotel with lowest current price, for a quick overview.
+  const coverRows = hotelsInCountry.map(h => {
+    const hotelRoomTypeIds = (roomTypes || []).filter(r => r.hotel_id === h.id).map(r => r.id);
+    const priced = hotelRoomTypeIds.flatMap(id => ratesByRoom[id] || []).filter(r => r.amount != null);
+    const today = todayISO();
+    // Only ever show a price from a period that hasn't fully ended yet. Previously this fell
+    // back to the expired rows when none were current, which silently showed a stale old price
+    // (e.g. Acoustic Hanoi's 2024/25 rates) as if it were today's price -- fixed 17 Dec 2026 per
+    // Ricko's review: a hotel with no current/future rate on file should read as unpriced, not
+    // as priced-but-outdated.
+    const current = priced.filter(r => !r.rate_periods || r.rate_periods.date_to >= today);
+    const fromPrice = current.length ? Math.min(...current.map(r => r.amount)) : null;
+    return {
+      "Hotel": h.name, "Area": h.area || "", "Stars": h.stars_official ?? h.stars_ours ?? "",
+      "From price": fromPrice, "Currency": h.currency || "",
+    };
+  });
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(coverRows), "Overview");
+
+  // One sheet per hotel: rates table, offers, shared good-to-know notes.
+  hotelsInCountry.forEach(h => {
+    const hotelRoomTypes = roomTypes.filter(r => r.hotel_id === h.id).sort((a,b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+    const rateRows = [];
+    hotelRoomTypes.forEach(rt => {
+      (ratesByRoom[rt.id] || []).forEach(r => {
+        if (r.amount == null && !r.on_request) return;
+        rateRows.push({
+          "Room type": rt.name,
+          "Occupancy": EXPORT_OCC_LABELS[r.occupancy] || r.occupancy,
+          "Meal plan": r.meal_plan,
+          "Valid from": r.rate_periods?.date_from || "",
+          "Valid to": r.rate_periods?.date_to || "",
+          "Price": r.on_request ? "On request" : r.amount,
+          "Currency": h.currency || "",
+        });
+      });
+    });
+    rateRows.sort((a,b) => {
+      if (a["Room type"] !== b["Room type"]) return a["Room type"] < b["Room type"] ? -1 : 1;
+      if (a["Valid from"] !== b["Valid from"]) return a["Valid from"] < b["Valid from"] ? -1 : 1;
+      return 0;
+    });
+
+    const hotelContracts = contractsByHotel[h.id] || [];
+    const offerRows = [];
+    hotelContracts.forEach(c => {
+      (offersByContract[c.id] || []).forEach(o => {
+        offerRows.push({
+          "Offer": o.name,
+          "Stay period": [o.stay_from, o.stay_to].filter(Boolean).join(" - "),
+          "Book by": o.book_by || "",
+          "Min nights": o.min_nights ?? "",
+          "Benefit": o.benefit_text || (o.benefit_value != null ? `${o.benefit_type || ""} ${o.benefit_value}`.trim() : ""),
+          "Combinable with": (o.combinable_with || []).join(", "),
+        });
+      });
+    });
+
+    const noteRows = (notesByHotel[h.id] || []).map(n => ({
+      "Type": n.kind === "warning" ? "Important" : "Tip",
+      "Title": n.short_text,
+      "Details": n.long_text || "",
+      "Applies to": n.room_type_id ? (roomTypeById[n.room_type_id]?.name || "Specific room") : "Whole hotel",
+    }));
+
+    const aoa = [[h.name], [`${h.area || ""} ${h.currency ? "(" + h.currency + ")" : ""}`.trim()], []];
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    XLSX.utils.sheet_add_json(ws, rateRows, { origin: -1 });
+    if (offerRows.length) {
+      XLSX.utils.sheet_add_aoa(ws, [[], ["Offers"]], { origin: -1 });
+      XLSX.utils.sheet_add_json(ws, offerRows, { origin: -1 });
+    }
+    if (noteRows.length) {
+      XLSX.utils.sheet_add_aoa(ws, [[], ["Good to know"]], { origin: -1 });
+      XLSX.utils.sheet_add_json(ws, noteRows, { origin: -1 });
+    }
+    XLSX.utils.book_append_sheet(wb, ws, sheetName(h.name));
+  });
+
+  XLSX.writeFile(wb, `AET Pricelist - ${country} - ${todayISO()}.xlsx`);
+}
+
+document.getElementById("backBtn").addEventListener("click", () => {
+  document.getElementById("detail").classList.remove("open");
+  document.getElementById("hotelList").classList.remove("hidden");
+});
+
+// Point 5 (Ricko's review, 17 Dec 2026) -- data-quality warnings, read from the
+// v_data_quality_warnings view (4 checks computed server-side: price anomalies,
+// expired contracts, overlapping periods, large price swings). AET-internal only.
+async function openDataQuality() {
+  document.getElementById("hotelList").classList.add("hidden");
+  document.getElementById("dataQuality").classList.remove("hidden");
+  document.getElementById("dqStatus").textContent = "Loading...";
+  const { data, error } = await sb.from("v_data_quality_warnings")
+    .select("hotel_id,hotel_name,room_type_name,warning_type,severity,detail,sort_date")
+    .order("warning_type").order("hotel_name");
+  if (error) {
+    document.getElementById("dqStatus").textContent = "Error: " + error.message;
+    return;
+  }
+  dqWarnings = data || [];
+  const types = [...new Set(dqWarnings.map(w => w.warning_type))].sort();
+  document.getElementById("dqTypeFilter").innerHTML = '<option value="">All warning types</option>'
+    + types.map(t => `<option value="${esc(t)}">${esc(t)} (${dqWarnings.filter(w => w.warning_type === t).length})</option>`).join("");
+  renderDqTable();
+}
+function renderDqTable() {
+  const q = document.getElementById("dqSearch").value.trim().toLowerCase();
+  const type = document.getElementById("dqTypeFilter").value;
+  const rows = dqWarnings.filter(w => {
+    if (type && w.warning_type !== type) return false;
+    if (!q) return true;
+    return (w.hotel_name || "").toLowerCase().includes(q) || (w.room_type_name || "").toLowerCase().includes(q);
+  });
+  document.getElementById("dqStatus").textContent = `${rows.length} of ${dqWarnings.length} warnings`;
+  document.getElementById("dqTableBody").innerHTML = rows.map(w => `
+    <tr>
+      <td style="padding:6px 8px; border-bottom:1px solid #eee;">${esc(w.hotel_name)}</td>
+      <td style="padding:6px 8px; border-bottom:1px solid #eee;">${esc(w.room_type_name || "–")}</td>
+      <td style="padding:6px 8px; border-bottom:1px solid #eee;">${esc(w.warning_type)}</td>
+      <td style="padding:6px 8px; border-bottom:1px solid #eee;">${esc(w.detail)}</td>
+    </tr>
+  `).join("");
+}
+document.getElementById("dqBtn").addEventListener("click", openDataQuality);
+document.getElementById("dqBackBtn").addEventListener("click", () => {
+  document.getElementById("dataQuality").classList.add("hidden");
+  document.getElementById("hotelList").classList.remove("hidden");
+});
+document.getElementById("dqSearch").addEventListener("input", renderDqTable);
+document.getElementById("dqTypeFilter").addEventListener("change", renderDqTable);
+
+async function openHotel(hotelId) {
+  document.getElementById("hotelList").classList.add("hidden");
+  const detail = document.getElementById("detail");
+  detail.classList.add("open");
+  const content = document.getElementById("detailContent");
+  content.innerHTML = "Loading...";
+
+  const hotel = allHotels.find(h => h.id === hotelId);
+  const [{ data: roomTypes }, { data: contracts }, { data: notesRaw }] = await Promise.all([
+    sb.from("room_types").select("id,name,sort_order,max_adults,max_children,max_persons,breakfast_for,extra_beds_max,notes").eq("hotel_id", hotelId).order("sort_order"),
+    // Only 'published' contracts are shown -- a 'draft' version (a price update awaiting
+    // Brian's approval) stays invisible to Unique Travel until it's flipped to 'published'
+    // and the old version is archived (superseded). Set 17 Dec 2026 per Ricko's review.
+    sb.from("contracts").select("id").eq("hotel_id", hotelId).eq("status", "published"),
+    sb.from("hotel_notes").select("id,kind,short_text,long_text,visibility,owner_org,room_type_id,archived_at").eq("hotel_id", hotelId).is("archived_at", null),
+  ]);
+  // 'internal' notes are AET-only working notes (open questions, things to confirm with the
+  // hotel) -- a viewer only sees one if they belong to the org that owns it. Previously this
+  // was only a visual "Internal only" label and every note rendered for every viewer regardless
+  // of org; fixed 17 Dec 2026 per Ricko's review (point 4).
+  const notes = (notesRaw || []).filter(n => n.visibility !== "internal" || myOrgIds.includes(n.owner_org));
+  const contractIds = (contracts || []).map(c => c.id);
+  const roomTypeIds = (roomTypes || []).map(r => r.id);
+
+  const [{ data: rates }, { data: rules }, { data: offers }] = await Promise.all([
+    roomTypeIds.length ? sb.from("rates").select("id,room_type_id,period_id,occupancy,pax,meal_plan,amount,on_request,rate_periods(date_from,date_to)").in("room_type_id", roomTypeIds) : Promise.resolve({data:[]}),
+    contractIds.length ? sb.from("rules").select("id,type,label,text,amount,amount_type,per,value_int,date_from,date_to,age_from,age_to,room_type_ids").in("contract_id", contractIds) : Promise.resolve({data:[]}),
+    contractIds.length ? sb.from("offers").select("id,contract_id,type,name,code,stay_from,stay_to,book_from,book_by,days_before_min,days_before_max,min_nights,max_nights,benefit_type,benefit_value,benefit_text,room_only,on_extra_bed,on_extra_person,on_meals,new_bookings_only,combinable_with,stacking,room_type_ids").in("contract_id", contractIds) : Promise.resolve({data:[]}),
+  ]);
+
+  const today = todayISO();
+  const ratesByRoom = {};
+  (rates || []).forEach(r => {
+    (ratesByRoom[r.room_type_id] = ratesByRoom[r.room_type_id] || []).push(r);
+  });
+
+  const OCC_LABELS = { single: "1 person", double: "2 people", triple: "3 people", quad: "4 people",
+    quint: "5 people", hex: "6 people",
+    extra_bed_adult: "Extra bed (adult)", extra_bed_child: "Extra bed (child)", extra_person: "Extra person", per_unit: "Per room" };
+  function occupancyLabel(r) {
+    if (r.pax != null) return r.pax + " " + (r.pax === 1 ? "person" : "people");
+    return OCC_LABELS[r.occupancy] || r.occupancy;
+  }
+
+  function extraBedForPeriod(extraBedRules, period) {
+    // NOTE: the period objects this is called with (built in roomRatesTable below) use
+    // {from, to} -- not {date_from, date_to}. A previous version of this function read
+    // period.date_from/period.date_to, which are always undefined on that shape, so the overlap
+    // test was always trivially true and .find() always returned the first rule in the array --
+    // silently showing period 1's extra-bed price for every period whenever a room's extra bed
+    // price actually varies across periods (it only looked right when every period happened to
+    // share the same amount).
+    if (!extraBedRules.length) return null;
+    if (!period) return extraBedRules[0];
+    const match = extraBedRules.find(r =>
+      (!r.date_from || !period.to || r.date_from <= period.to) &&
+      (!r.date_to || !period.from || r.date_to >= period.from));
+    return match || extraBedRules[0];
+  }
+
+  // Builds a Ricko-style table: one row per period, price tiers as side-by-side columns
+  // (normally Single/Double -- but widened automatically for family rooms that genuinely
+  // have 3+ occupancy tiers, e.g. 4/5/6 personer, instead of mislabeling a 3rd price).
+  function roomRatesTable(rt, extraBedRules) {
+    const rows = ratesByRoom[rt.id] || [];
+    // No fallback to expired rows -- see the note by computeFromPrice(). If every period on file
+    // has already ended, this room reads as "Price to be confirmed", not as priced at an old rate.
+    const usable = rows.filter(r => !r.rate_periods || r.rate_periods.date_to >= today);
+    const priced = usable.filter(r => r.amount != null);
+    const maxCell = rt.max_persons ?? rt.max_adults ?? "–";
+    if (!rows.length || (!priced.length && !usable.some(r => r.on_request))) {
+      return `<table><thead><tr><th>Period</th><th>Extra bed (adult)</th><th>Max</th></tr></thead>
+        <tbody><tr><td class="price-tbc">Price to be confirmed</td><td>${extraBedRules.length ? fmtMoney(extraBedRules[0].amount, hotel.currency) : "–"}</td><td>${esc(String(maxCell))}</td></tr></tbody></table>`;
+    }
+
+    // group by period
+    const periods = new Map(); // period_id -> {from,to,prices:{label:amount|'_req'}}
+    usable.forEach(r => {
+      const pid = r.period_id;
+      if (!periods.has(pid)) periods.set(pid, { from: r.rate_periods?.date_from || "", to: r.rate_periods?.date_to || "", prices: {} });
+      const label = occupancyLabel(r);
+      periods.get(pid).prices[label] = r.on_request ? "_req" : r.amount;
+    });
+
+    // column order: by the leading number in the label ("1 person" < "2 personer" < ...)
+    const labelSet = new Set();
+    periods.forEach(p => Object.keys(p.prices).forEach(l => labelSet.add(l)));
+    const labels = [...labelSet].sort((a,b) => (parseInt(a)||0) - (parseInt(b)||0));
+
+    const head = `<tr><th>Period</th>${labels.map(l => `<th>${esc(l)}</th>`).join("")}<th>Extra bed (adult)</th><th>Max</th></tr>`;
+    const body = [...periods.values()]
+      .sort((a,b) => a.from.localeCompare(b.from))
+      .map(p => {
+        const periodTxt = p.from ? `${p.from} – ${p.to}` : "–";
+        const priceCells = labels.map(l => {
+          const v = p.prices[l];
+          if (v === "_req") return `<td><span class="muted">On request</span></td>`;
+          return `<td>${v != null ? fmtMoney(v, hotel.currency) : "–"}</td>`;
+        }).join("");
+        const eb = extraBedForPeriod(extraBedRules, p);
+        // Note: age_from/age_to is deliberately not shown next to the price -- the extra-bed
+        // price is the same whether an adult or an eligible child uses it; the age range is
+        // a Child Policy eligibility fact, shown separately under Good to know.
+        const ebTxt = eb ? fmtMoney(eb.amount, hotel.currency) : "–";
+        return `<tr><td>${esc(periodTxt)}</td>${priceCells}<td>${ebTxt}</td><td>${esc(String(maxCell))}</td></tr>`;
+      }).join("");
+    return `<table><thead>${head}</thead><tbody>${body}</tbody></table>`;
+  }
+
+  function occupancyDetailLine(rt) {
+    // Supplementary context the bare Max-column number doesn't carry (composition, breakfast-for).
+    const parts = [];
+    if (rt.max_adults != null) {
+      let s = `${rt.max_adults} adults`;
+      if (rt.max_children) {
+        // The adult count in the "with children" combo is whatever's left of max_persons once
+        // the children are seated -- NOT always max_adults-1 (that only holds when the room's
+        // pure-adults cap is exactly "base adults + 1 extra bed"). Some rooms are sold as a single
+        // fixed combo with no separate adults-only figure at all (e.g. a Family Room that's always
+        // "2 adults + 2 children"); there, combo adults equals max_adults itself, so we drop the
+        // "or" and just state the combo plainly instead of a confusing "2 adults or 2 adults + 2 child".
+        const comboAdults = Math.max((rt.max_persons ?? rt.max_adults) - rt.max_children, 0);
+        s = comboAdults === rt.max_adults
+          ? `${comboAdults} adults + ${rt.max_children} child`
+          : `${rt.max_adults} adults or ${comboAdults} adults + ${rt.max_children} child`;
+      }
+      parts.push(s);
+    }
+    if (rt.extra_beds_max) parts.push(`${rt.extra_beds_max} extra bed${rt.extra_beds_max === 1 ? "" : "s"}`);
+    if (rt.breakfast_for != null) {
+      // Most hotels are BB (breakfast only), but a few are contracted on Half Board -- "incl. HB"
+      // in the source means every meal-plan-inclusive price here is actually HB, not just breakfast,
+      // so say so rather than mislabeling it (checked off the room's own rates, not a separate field).
+      const hasHalfBoard = (ratesByRoom[rt.id] || []).some(r => r.meal_plan === "HB");
+      parts.push(`${hasHalfBoard ? "half board" : "breakfast"} for ${rt.breakfast_for}`);
+    }
+    if (rt.max_persons == null && rt.max_adults == null) parts.push("max occupancy not specified");
+    const line = parts.length ? `<div class="muted">${esc(parts.join(" · "))}</div>` : "";
+    const note = rt.notes ? `<div class="muted">${esc(rt.notes)}</div>` : "";
+    return line + note;
+  }
+
+  const roomSections = (roomTypes || []).map(rt => {
+    const roomRules = (rules || []).filter(ru => (ru.room_type_ids || []).includes(rt.id));
+    // An extra_bed rule with an age range is a child-specific fact (e.g. "Extra bed (child,
+    // Superior)") -- that belongs only in the Child Policy table below, never in this room's own
+    // "Extra bed (adult)" column, which is for the genuine adult/period-varying extra-bed price.
+    // Without this check, a room with no real adult extra bed (just a child one) would wrongly
+    // show the child's price as if any adult could take an extra bed too.
+    const extraBed = roomRules.filter(ru => ru.type === "extra_bed" && ru.amount != null && ru.age_from == null && ru.age_to == null);
+    const otherNotes = roomRules.filter(ru => ru.type === "other" && ru.text && ru.text.trim());
+    return `
+      <div class="section-title">${esc(rt.name)}</div>
+      ${occupancyDetailLine(rt)}
+      ${roomRatesTable(rt, extraBed)}
+      ${otherNotes.map(n => `<div class="muted">${esc(n.text)}</div>`).join("")}
+    `;
+  }).join("");
+
+  const generalRules = (rules || []).filter(ru => !(ru.room_type_ids && ru.room_type_ids.length));
+
+  // These rule types read better as Good-to-know cards than as a dense Rules table (operational
+  // facts a reservations person needs at a glance, not fine-print) -- shown in Good to know,
+  // excluded from the Rules tab below. Sourced live from the `rules` table (no data migration
+  // needed per hotel), so this applies automatically as new hotels are loaded.
+  const GTK_PROMOTE_TYPES = ["min_stay", "no_checkout", "compulsory_meal", "surcharge"];
+
+  // "Offers" -- one card per structured offer (as in Ricko's design). An offer is a general rule
+  // whose label is prefixed "Offer: "; the body text uses a small line-prefix convention so the
+  // card can show detail bullets, validity windows and combinability tags separately:
+  //   D: <detail bullet, e.g. a discount tier or condition>
+  //   V: <a single validity line, e.g. "Stay 01 Nov 26 -> 27 Dec 26">
+  //   C:+<name>   a pill naming another offer this one combines with
+  //   C:!<text>   a plain warning, e.g. "Not with early bird"
+  // amount/value_int hold the headline percentage (value_int = lower tier, amount = upper/only tier).
+  // "ChildNote: " -- a general (non-aged) Child Policy note, e.g. "Baby cot available free of
+  // charge on request." These are facts that belong next to the Child Policy table but aren't a
+  // priced rule with an age range, so they can't become a row in that table. Rendered as a plain
+  // line under it instead, and excluded from the Rules tab like offers are.
+  const CHILDNOTE_PREFIX = "ChildNote: ";
+  const OFFER_PREFIX = "Offer: ";
+  function offerCardHtml(r) {
+    const lines = (r.text || "").split("\n").map(l => l.trim()).filter(Boolean);
+    const details = lines.filter(l => l.startsWith("D:")).map(l => l.slice(2).trim());
+    const validity = lines.filter(l => l.startsWith("V:")).map(l => l.slice(2).trim());
+    const tags = lines.filter(l => l.startsWith("C:")).map(l => l.slice(2).trim());
+    const pct = r.value_int != null && r.amount != null && r.value_int !== r.amount
+      ? `${esc(String(r.value_int))} / ${esc(String(r.amount))} %`
+      : (r.amount != null ? `${esc(String(r.amount))} %` : "");
+    return `
+      <div class="offer-card">
+        <div class="offer-head"><div class="offer-title">${esc(r.label.slice(OFFER_PREFIX.length))}</div>${pct ? `<div class="offer-pct">${pct}</div>` : ""}</div>
+        ${details.length ? `<div class="offer-details">${details.map(d => `<div>${esc(d)}</div>`).join("")}</div>` : ""}
+        ${validity.length ? `<div class="offer-validity">${validity.map(v => `<div>${esc(v)}</div>`).join("")}</div>` : ""}
+        ${tags.length ? `<div class="offer-tags">${tags.map(t => t.startsWith("+")
+          ? `<span class="offer-tag combinable">+ ${esc(t.slice(1).trim())}</span>`
+          : `<span class="offer-tag warn">${esc(t.startsWith("!") ? t.slice(1).trim() : t)}</span>`).join("")}</div>` : ""}
+      </div>`;
+  }
+  const offerRules = generalRules.filter(r => r.label && r.label.startsWith(OFFER_PREFIX));
+
+  // Structured offers -- from the `offers` table (real date/number columns instead of the
+  // D:/V:/C: text convention above). This is the format going forward per Ricko's spec; the
+  // text-convention rules above are kept rendering too until every hotel is migrated.
+  // Several rows can share one `name` to represent tiers (e.g. "10% for Nov-Apr, 15% for
+  // May-Oct", or "10%/15%/20% by length of stay") -- grouped into a single card, one detail/
+  // validity line per tier. A room-restricted offer (room_type_ids set) still shows here
+  // (not split off to a per-room section) with an explicit "Applies to: <rooms>" line, so all
+  // of a hotel's offers stay in one place.
+  const roomTypeNameById = new Map((roomTypes || []).map(rt => [rt.id, rt.name]));
+  function offerTableCardHtml(name, group) {
+    const pcts = [...new Set(group.map(o => o.benefit_value).filter(v => v != null))];
+    const pctLabel = pcts.length === 1 ? `${pcts[0]}%`
+      : pcts.length > 1 ? `${Math.min(...pcts)}–${Math.max(...pcts)}%` : "";
+    const details = [];
+    group.forEach(o => {
+      const bits = [];
+      if (o.days_before_min != null) bits.push(`Book \u2265${o.days_before_min} days before arrival`);
+      if (o.min_nights != null || o.max_nights != null) {
+        bits.push(o.max_nights != null ? `Stay ${o.min_nights ?? 0}-${o.max_nights} nights` : `Stay ${o.min_nights}+ nights`);
+      }
+      const scope = [];
+      if (o.room_only) scope.push("room only");
+      if (o.on_extra_bed) scope.push("+ extra bed");
+      if (o.on_extra_person) scope.push("+ extra person");
+      if (o.on_meals) scope.push("+ meals");
+      if (scope.length) bits.push(scope.join(", "));
+      if (o.new_bookings_only) bits.push("new bookings only");
+      if (o.benefit_text) bits.push(o.benefit_text);
+      const pct = o.benefit_value != null ? `${o.benefit_value}%` : "";
+      const line = [pct, bits.join(", ")].filter(Boolean).join(" \u2014 ");
+      if (line) details.push(line);
+    });
+    // Two different validity windows can carry the identical wording (e.g. the same tier
+    // phrase repeated for two separate date ranges) -- the validity lines below already
+    // distinguish them, so don't show the same bullet twice.
+    const dedupedDetails = [...new Set(details)];
+    const anyRoomIds = group.find(o => o.room_type_ids && o.room_type_ids.length);
+    if (anyRoomIds) {
+      const names = [...new Set(group.flatMap(o => (o.room_type_ids || []).map(id => roomTypeNameById.get(id)).filter(Boolean)))];
+      if (names.length) dedupedDetails.push(`Applies to: ${names.join(", ")}`);
+    }
+    const validity = group.filter(o => o.stay_from || o.stay_to).map(o => {
+      const range = `Stay ${fmtOfferDate(o.stay_from)} -> ${fmtOfferDate(o.stay_to)}`;
+      return pcts.length > 1 && o.benefit_value != null ? `${range} (${o.benefit_value}%)` : range;
+    });
+    const bookBy = [...new Set(group.map(o => o.book_by).filter(Boolean))];
+    const combos = [...new Set(group.flatMap(o => o.combinable_with || []))];
+    // AET policy (set 17 Dec 2026): when two offers are combinable and the contract doesn't say
+    // how, always stack them sequentially (10% then 15% of the remainder = 23.5%), never add the
+    // percentages together (10%+15%=25%) -- additive always gives the guest more than intended,
+    // so sequential is the safe default. Only a contract that explicitly says "added together"
+    // should ever be marked stacking:'additive'.
+    const STACK_LABEL = { sequential: "Stacks one after another", additive: "Stacks added together" };
+    const stackingNote = combos.length ? (STACK_LABEL[group[0].stacking] || null) : null;
+    return `
+      <div class="offer-card">
+        <div class="offer-head"><div class="offer-title">${esc(name)}</div>${pctLabel ? `<div class="offer-pct">${esc(pctLabel)}</div>` : ""}</div>
+        ${dedupedDetails.length ? `<div class="offer-details">${dedupedDetails.map(d => `<div>${esc(d)}</div>`).join("")}</div>` : ""}
+        ${validity.length ? `<div class="offer-validity">${validity.map(v => `<div>${esc(v)}</div>`).join("")}</div>` : ""}
+        ${(bookBy.length || combos.length) ? `<div class="offer-tags">
+          ${bookBy.map(b => `<span class="offer-tag warn">Book by ${esc(fmtOfferDate(b))}</span>`).join("")}
+          ${combos.map(c => `<span class="offer-tag combinable">+ ${esc(c)}</span>`).join("")}
+          ${stackingNote ? `<span class="offer-tag warn">${esc(stackingNote)}</span>` : ""}
+        </div>` : ""}
+      </div>`;
+  }
+  // An offer whose last bookable arrival date has already passed is dead weight on the page --
+  // the same principle already applied to prices (computeFromPrice below only counts current/
+  // future rate periods, never a stale expired one). A hard `book_by` deadline is the clearest
+  // signal; otherwise, for an offer that requires booking >= days_before_min days before arrival,
+  // the real cutoff is stay_to MINUS that lead time, not stay_to itself -- e.g. "book >=90 days
+  // before arrival, stay 1 Nov-22 Dec 2026" is already unbookable from ~23 Sep 2026 on, even
+  // though 22 Dec hasn't passed yet (found 17 Dec 2026: La Flora Khao Lak's Early Birds 10%,
+  // Nov-Dec 2026 window, had no matching contract clause and was already past this cutoff).
+  // An offer with no stay_to (open-ended/evergreen) is never auto-expired this way.
+  function addDaysISO(iso, days) {
+    const d = new Date(iso + "T00:00:00Z");
+    d.setUTCDate(d.getUTCDate() + days);
+    return d.toISOString().slice(0, 10);
+  }
+  function isOfferExpired(o) {
+    if (o.book_by) return o.book_by < today;
+    if (!o.stay_to) return false;
+    const cutoff = o.days_before_min != null ? addDaysISO(o.stay_to, -o.days_before_min) : o.stay_to;
+    return cutoff < today;
+  }
+  const activeOffers = (offers || []).filter(o => !isOfferExpired(o));
+  const offersByName = new Map();
+  activeOffers.forEach(o => {
+    const key = o.name || o.type || "Offer";
+    if (!offersByName.has(key)) offersByName.set(key, []);
+    offersByName.get(key).push(o);
+  });
+  const offerTableCards = [...offersByName.entries()].map(([name, group]) => offerTableCardHtml(name, group));
+
+  const allOfferCards = [...offerRules.map(offerCardHtml), ...offerTableCards];
+  const promoBlock = allOfferCards.length ? `<div class="offers-grid">${allOfferCards.join("")}</div>` : "";
+
+  // "Child Policy" -- a consolidated summary at the bottom (as in Ricko's design).
+  // Room-level max occupancy is already shown under each room type above (occupancyDetailLine +
+  // the Rates table's Max column), so this section only covers genuine child-specific pricing.
+  function childrenAndRoomsSection() {
+    // child pricing -- genuine child-specific rules with an age range set: extra_bed (child
+    // using an extra bed) and child_price (e.g. child sharing the room with no extra bed)
+    const CHILD_ROW_LABEL = { extra_bed: "Child with extra bed", child_price: "Child without extra bed (sharing room)" };
+    const childRules = (rules || []).filter(ru => (ru.type === "extra_bed" || ru.type === "child_price") && (ru.age_from != null || ru.age_to != null));
+    const childNotes = generalRules.filter(ru => ru.label && ru.label.startsWith(CHILDNOTE_PREFIX));
+    if (!childRules.length && !childNotes.length) return "";
+    const childGroups = new Map();
+    childRules.forEach(ru => {
+      const key = [ru.type, ru.age_from, ru.age_to, ru.amount].join("|");
+      if (!childGroups.has(key)) childGroups.set(key, { ru, roomNames: [] });
+      (ru.room_type_ids || []).forEach(rid => {
+        const rt = (roomTypes || []).find(r => r.id === rid);
+        if (rt) childGroups.get(key).roomNames.push(rt.name);
+      });
+    });
+    const childRows = [...childGroups.values()].map(g => `
+      <tr><td>${esc(CHILD_ROW_LABEL[g.ru.type] || "Child")}</td><td>${g.ru.age_from ?? "?"}–${g.ru.age_to ?? "?"}</td><td>${fmtMoney(g.ru.amount, hotel.currency)}</td><td>night</td><td class="muted">${g.roomNames.length ? esc(g.roomNames.join(", ")) : "All rooms"}</td></tr>
+    `).join("");
+
+    const notesHtml = childNotes.map(r => `<div class="muted" style="margin-top:6px;">${esc(r.text || r.label.slice(CHILDNOTE_PREFIX.length))}</div>`).join("");
+    return `
+      <div class="section-title">Child Policy</div>
+      ${childRows ? `<table><thead><tr><th>Child</th><th>Age</th><th>Price</th><th>Per</th><th>Applies to</th></tr></thead><tbody>${childRows}</tbody></table>` : ""}
+      ${notesHtml}
+    `;
+  }
+
+  // "Rules" -- a bottom section (as in Ricko's design) for hotel-wide policy rules that aren't
+  // tied to a specific room: minimum stay, no check-out, compulsory meal, early/late check-in-out,
+  // cancellation, deposit, etc. Sourced from general rules (no room_type_ids), excluding promotions
+  // (shown separately above) and anything with no actual detail text.
+  function rulesSection() {
+    const RULE_TYPE_LABEL = { min_stay: "Minimum stay", no_checkout: "No check-out", compulsory_meal: "Compulsory meal", surcharge: "Surcharge", cancellation: "Cancellation", deposit: "Deposit" };
+    const ruleRows = generalRules
+      .filter(r => !(r.label && (r.label.toLowerCase().includes("promotion") || r.label.startsWith(OFFER_PREFIX) || r.label.startsWith(CHILDNOTE_PREFIX))))
+      .filter(r => !GTK_PROMOTE_TYPES.includes(r.type))
+      .filter(r => r.text && r.text.trim())
+      .map(r => `<tr><td>${esc(r.type === "other" && r.label ? r.label : (RULE_TYPE_LABEL[r.type] || r.label || r.type))}</td><td>${esc(r.text).replace(/\n/g,"<br>")}</td></tr>`)
+      .join("");
+    if (!ruleRows) return "";
+    return `
+      <div class="section-title">Rules</div>
+      <table><thead><tr><th>Rule</th><th>Details</th></tr></thead><tbody>${ruleRows}</tbody></table>
+    `;
+  }
+
+  // Profile tab helpers
+  function computeFromPrice() {
+    const priced = (rates || []).filter(r => r.amount != null);
+    if (!priced.length) return null;
+    // See the matching note in exportCountryToExcel: no fallback to expired rows -- a hotel with
+    // nothing current/future on file shows no "from" price rather than a stale one.
+    const current = priced.filter(r => !r.rate_periods || r.rate_periods.date_to >= today);
+    if (!current.length) return null;
+    return Math.min(...current.map(r => r.amount));
+  }
+  const fromPrice = computeFromPrice();
+
+  // Turns a Google Drive share link (.../file/d/FILE_ID/view?... or ...?id=FILE_ID) into Drive's
+  // embeddable "/preview" URL. Drive's own preview player already requires a click to start
+  // playback (no autoplay), so a plain iframe embed is all "click to play" needs -- no custom
+  // video player required.
+  function driveEmbedUrl(url) {
+    if (!url) return null;
+    const m = url.match(/\/file\/d\/([a-zA-Z0-9_-]+)/) || url.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+    if (!m) return null;
+    return `https://drive.google.com/file/d/${m[1]}/preview`;
+  }
+  function videoBoxHtml() {
+    const embed = driveEmbedUrl(hotel.video_url);
+    if (!embed) return '<div class="muted">No video yet.</div>';
+    // Shown at ~2/3 size: many of the source clips are old and low-resolution,
+    // and scaling them down a bit makes that less noticeable.
+    return `<iframe src="${esc(embed)}" style="width:66%; min-width:280px; aspect-ratio:16/9; border:0; border-radius:6px; display:block;" allow="autoplay" allowfullscreen></iframe>`;
+  }
+
+  function linksBoxHtml() {
+    const items = [
+      { label: "Website", url: hotel.website },
+      { label: "Booking", url: hotel.booking_url },
+      { label: "Tripadvisor", url: hotel.tripadvisor_url },
+    ];
+    return `<div class="links-row">${items.map(it => it.url
+      ? `<a class="link-btn" href="${esc(it.url)}" target="_blank" rel="noopener">${esc(it.label)} &#8599;</a>`
+      : `<span class="link-btn disabled">${esc(it.label)} &#8599;</span>`
+    ).join("")}</div>`;
+  }
+
+  // "Our assessment" -- the free-text assessment, filtered so info already broken out into
+  // structured fields elsewhere (per-room occupancy, Child Policy) doesn't also show here raw.
+  function assessmentBlockHtml() {
+    if (!hotel.assessment) return '<div class="muted">No assessment yet.</div>';
+    const hasStructuredOccupancy = (roomTypes || []).some(rt => rt.max_persons != null || rt.max_adults != null);
+    const hasStructuredChildPolicy = (rules || []).some(ru => (ru.type === "extra_bed" || ru.type === "child_price") && (ru.age_from != null || ru.age_to != null));
+    // Match headings by keyword rather than one exact wording -- different hotels' source text
+    // phrases this block differently (e.g. "Maximum Occupancy in Room" vs. "Maximum Room Occupancy
+    // and Extra Room Features"), and an exact match silently stops hiding the block for any hotel
+    // whose heading doesn't match the original wording verbatim. Also catches stray one-line
+    // "X extra bed = N" summary facts some source text drops above the real headed blocks -- these
+    // duplicate (and can drift from) the structured, period-correct price shown in Child Policy /
+    // the Rates table, so once that's structured, the loose line shouldn't also show here.
+    // Some hotels' Child Policy narrative is split across several "\n\n"-separated blocks (one
+    // per room-type group, e.g. "Deluxe, Deluxe Seaside, Seaside Pool Access types:" continuing
+    // straight on from the "Child Policy" block above it, with no heading word of its own) -- once
+    // a hide-worthy heading starts a run, keep hiding continuation blocks (heading ends with ":")
+    // until a block that looks like an actual new heading shows up.
+    let hiding = false;
+    const blocks = hotel.assessment.split("\n\n").filter(block => {
+      const heading = block.split("\n")[0].trim().toLowerCase();
+      const startsOccupancy = hasStructuredOccupancy && heading.includes("occupancy");
+      const startsChildPolicy = hasStructuredChildPolicy && (heading.includes("child policy") || heading.includes("extra bed"));
+      if (startsOccupancy || startsChildPolicy) { hiding = true; return false; }
+      if (hiding && heading.endsWith(":")) return false;
+      hiding = false;
+      return true;
+    });
+    if (!blocks.length) return '<div class="muted">No assessment yet.</div>';
+    return `<div class="note">${blocks.map(block => {
+      const lines = block.split("\n");
+      return "<b>" + esc(lines[0]) + "</b>" + (lines.length > 1 ? "<br>" + esc(lines.slice(1).join("\n")).replace(/\n/g,"<br>") : "");
+    }).join("<hr style='border:none;border-top:1px solid #eee;margin:8px 0;'>")}</div>`;
+  }
+
+  // Good to know also absorbs the GTK_PROMOTE_TYPES rules (min stay, no check-out, compulsory
+  // meal, surcharge) straight from the `rules` table -- no per-hotel data move required.
+  const RULE_NOTE_LABEL = { min_stay: "Minimum stay", no_checkout: "No check-out", compulsory_meal: "Compulsory meal", surcharge: "Surcharge" };
+  // An adult/child pair (e.g. "Compulsory Dinner" + "Compulsory Dinner (child 4-11 yrs)") is two
+  // rows purely because `rules` can only hold one amount per row -- confirmed with Harry 17 Dec
+  // 2026 they must always render stacked together, not wherever insertion order happens to put
+  // them. Sort by the label with any "(...)" age qualifier stripped, same date range, then by
+  // age_from (unset/adult first, then ascending) so the pair is always adjacent.
+  function gtkBaseLabel(r) {
+    return (r.label || RULE_NOTE_LABEL[r.type] || r.type || "").replace(/\s*\([^)]*\)\s*$/, "").trim();
+  }
+  // Sourced from ALL rules, not just generalRules (hotel-wide ones) -- a surcharge/compulsory
+  // meal/etc. that only applies to some room types (room_type_ids set) still needs to surface
+  // somewhere, and the per-room sections below only ever show "other"-type notes, so a
+  // generalRules-only filter here would make a room-scoped GTK_PROMOTE_TYPES rule invisible on
+  // the whole page (found 17 Dec 2026 -- Aira Boutique Hoi An's peak-season surcharge rules,
+  // split out to Deluxe/Premier Deluxe/Suite vs. Family/Premier Family/Duplex Suite, had silently
+  // dropped off the page after being restructured out of a hotel-wide note into room-scoped rows).
+  const ruleNotes = (rules || [])
+    .filter(r => GTK_PROMOTE_TYPES.includes(r.type) && r.text && r.text.trim())
+    .slice()
+    .sort((a, b) => {
+      if (a.type !== b.type) return a.type < b.type ? -1 : 1;
+      const da = a.date_from || "", db = b.date_from || "";
+      if (da !== db) return da < db ? -1 : 1;
+      const la = gtkBaseLabel(a), lb = gtkBaseLabel(b);
+      if (la !== lb) return la < lb ? -1 : 1;
+      return (a.age_from ?? -1) - (b.age_from ?? -1);
+    })
+    .map(r => ({ kind: "warning", short_text: r.label || RULE_NOTE_LABEL[r.type] || r.type, long_text: r.text, room_type_id: null, visibility: "shared" }));
+  const allNotes = [...(notes || []), ...ruleNotes];
+
+  const KIND_ICON = { warning: "!", tip: "i" };
+  const notesBlock = allNotes.map(n => `
+    <div class="gtk-card">
+      <div class="gtk-icon ${esc(n.kind || 'tip')}">${KIND_ICON[n.kind] || "i"}</div>
+      <div class="gtk-body">
+        <div class="gtk-title">${esc(n.short_text)}</div>
+        ${n.long_text ? `<div class="gtk-desc">${esc(n.long_text)}</div>` : ""}
+        <div class="gtk-meta">${n.room_type_id ? esc((roomTypes || []).find(rt => rt.id === n.room_type_id)?.name || "Specific room") : "Whole hotel"}</div>
+      </div>
+      <div class="gtk-badge ${n.visibility === 'internal' ? 'internal' : 'shared'}">${n.visibility === 'internal' ? 'Internal only' : 'Shared'}</div>
+    </div>
+  `).join("") || '<div class="muted">No notes yet.</div>';
+
+  content.innerHTML = `
+    <div class="hotel-header">
+      <div>
+        <h2>${esc(hotel.name)}</h2>
+        <div class="hotel-badges">${statusBadgeHtml(hotel)}${starsBadgeHtml(hotel)}</div>
+        <div class="muted">${esc(hotel.destinations?.name || "")}, ${esc(hotel.destinations?.countries?.name || "")}${hotel.area ? " · " + esc(hotel.area) : ""}</div>
+      </div>
+      <div class="rating-block">
+        <div class="rating-row">${ratingPillsHtml(hotel)}</div>
+        ${fromPrice != null ? `<div class="from-price">${fmtMoney(fromPrice, hotel.currency)} <span class="unit">from, per room/night</span></div>` : ""}
+      </div>
+    </div>
+
+    <div class="section-title">Good to know</div>
+    ${notesBlock}
+    <div style="margin-top:8px;">
+      <textarea id="newNoteText" rows="2" placeholder="Write a new note..."></textarea>
+      <div style="margin-top:6px; display:flex; gap:8px; align-items:center;">
+        <label class="muted"><input type="checkbox" id="newNoteShared"> Share with all partners</label>
+        <button id="addNoteBtn">Add note</button>
+      </div>
+    </div>
+
+    <div class="tab-nav">
+      <button class="tab-btn" data-tab="profile">Profile</button>
+      <button class="tab-btn" data-tab="rates">Rates</button>
+      <button class="tab-btn" data-tab="offers">Offers</button>
+      <button class="tab-btn" data-tab="children">Children</button>
+      <button class="tab-btn" data-tab="rules">Rules</button>
+      <button class="tab-btn" data-tab="video">Video</button>
+    </div>
+
+    <div class="tab-panel" data-panel="profile">
+      <div class="section-title">Profile</div>
+      <div class="profile-grid">
+        <div class="profile-box">
+          <div class="profile-box-title">Our assessment</div>
+          ${assessmentBlockHtml()}
+          ${hotel.guide_url ? `<div style="margin-top:8px;"><a class="link-btn" href="${esc(hotel.guide_url)}" target="_blank" rel="noopener">Online hotel report &#8599;</a></div>` : ""}
+        </div>
+        <div>
+          <div class="profile-box" style="margin-bottom:16px;">
+            <div class="profile-box-title">Our stars &middot; official</div>
+            <div>${hotel.stars_official != null ? esc(String(hotel.stars_official)) : "–"}${hotel.stars_ours != null ? " · our rating " + esc(String(hotel.stars_ours)) : ""}</div>
+          </div>
+          <div class="profile-box">
+            <div class="profile-box-title">Links</div>
+            ${linksBoxHtml()}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="tab-panel" data-panel="rates">
+      <div class="section-title">Rates</div>
+      ${roomSections}
+    </div>
+
+    <div class="tab-panel" data-panel="offers">
+      <div class="section-title">Offers</div>
+      ${promoBlock || '<div class="muted">No offers in the current contract.</div>'}
+    </div>
+
+    <div class="tab-panel" data-panel="children">
+      ${childrenAndRoomsSection() || '<div class="section-title">Child Policy</div><div class="muted">No child policy registered yet.</div>'}
+    </div>
+
+    <div class="tab-panel" data-panel="rules">
+      ${rulesSection() || '<div class="section-title">Rules</div><div class="muted">No rules registered yet.</div>'}
+    </div>
+
+    <div class="tab-panel" data-panel="video">
+      <div class="section-title">Video</div>
+      ${videoBoxHtml()}
+    </div>
+  `;
+
+  // Tabs work like Ricko's example: everything stays unfolded on one page: a tab button just
+  // scrolls down to its section instead of hiding the others.
+  content.querySelectorAll(".tab-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      content.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      content.querySelector(`.tab-panel[data-panel="${btn.dataset.tab}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  });
+
+  document.getElementById("addNoteBtn")?.addEventListener("click", async () => {
+    const text = document.getElementById("newNoteText").value.trim();
+    if (!text) return;
+    const shared = document.getElementById("newNoteShared").checked;
+    const orgId = myOrgIds[0];
+    if (!orgId) { alert("Your user isn't linked to any company yet."); return; }
+    const { error } = await sb.from("hotel_notes").insert({
+      hotel_id: hotelId, kind: "tip", short_text: text.slice(0,60), long_text: text.length > 60 ? text : null,
+      visibility: shared ? "shared" : "internal", owner_org: orgId,
+    });
+    if (error) { alert("Error: " + error.message); return; }
+    openHotel(hotelId);
+  });
+}
+
+refreshAuthUI();
+</script>
+</body>
+</html>
