@@ -5,7 +5,7 @@ Fælles for AET (Brian) og Unique Travel (Ricko). Opdateres af den, der ændrer 
 ## Nu
 
 - Preview med de nye skærme: https://harryboysen.github.io/aet-pricelist-app/preview/ (Brians egen index.html er urørt).
-- Unique Travel: forside, hotelliste, hotelkort, prisberegner og redigeringsside er bygget og ligger i preview. Næste skridt er at teste "Gem" på redigeringssiden (skriveadgang er givet).
+- Unique Travel: forside, hotelliste, hotelkort, prisberegner og redigeringsside er bygget og ligger i preview. "Gem" på redigeringssiden er testet og virker (22. dec). Unique Travel kan nu udfylde vurdering, status, rækkefølge og "Suitable for".
 - AET: alle 518 hoteller har publicerede priser. Næste skridt er gennemgang og rettelser.
 
 ## Sådan arbejder vi
