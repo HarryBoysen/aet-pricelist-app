@@ -1611,7 +1611,42 @@ async function renderHotelCard(hotelId, content) {
   const childRows = [...childGroups.values()].map(g => `<tr><td>${esc(g.ru.label || CHILD_ROW_LABEL[g.ru.type] || "Child")}</td><td class="n">${g.ru.age_from ?? "?"} to ${g.ru.age_to ?? "?"}</td><td class="n">${g.ru.amount != null ? fmtNum(g.ru.amount) : "–"}</td><td>${g.rooms.length ? esc([...new Set(g.rooms)].join(", ")) : "All"}</td></tr>`).join("");
   const childTable = childRows ? `<div class="mbox"><table class="mrt"><thead><tr><th>Child</th><th>Age</th><th>Price</th><th>Rooms</th></tr></thead><tbody>${childRows}</tbody></table></div>` : `<div class="muted">No child prices registered yet.</div>`;
   const roomTable = shownRooms.length ? `<div class="mbox"><table class="mrt"><thead><tr><th>Room</th><th>Max occupancy</th><th>Breakfast for</th></tr></thead><tbody>${shownRooms.map(rt => `<tr><td>${esc(rt.name)}</td><td>${esc(roomInfo(rt).split(" · ").filter(x => !/breakfast|half board/.test(x)).join(" · ") || "–")}</td><td class="n">${esc(rt.breakfast_for ?? "–")}</td></tr>`).join("")}</tbody></table></div>` : "";
-  const childrenHtml = `<div class="mtwo"><div>${childTable}${childNotes.map(r => `<p class="mnote">${esc(r.text || r.label.slice(CHILDNOTE_PREFIX.length))}</p>`).join("")}</div><div>${roomTable}</div></div>`;
+  // AET rule: where a hotel has no child price, a child's extra bed costs the same as the adult extra bed.
+  const isLive = ru => !ru.date_to || ru.date_to >= today;
+  const childBedMissing = !childRules.some(ru => ru.type === "extra_bed" && isLive(ru)) &&
+    rules.some(ru => ru.type === "extra_bed" && ru.amount != null && ru.age_from == null && ru.age_to == null && isLive(ru));
+  const childTextNotes = [...new Set(rules.filter(r => r.label === "Rate note" && /child|kid/i.test(r.text || "") && isLive(r))
+    .map(r => r.text.replace(/\{\{\w:([\s\S]*?)\}\}/g, "$1").trim()))];
+  // Show the actual price: one line per amount and set of rooms, with its dates (back-to-back periods merged).
+  const sameAsAdultRows = () => {
+    const perRoom = new Map();
+    rules.filter(ru => ru.type === "extra_bed" && ru.amount != null && ru.age_from == null && ru.age_to == null && isLive(ru)).forEach(ru => {
+      const ids = (ru.room_type_ids && ru.room_type_ids.length) ? ru.room_type_ids : [""];
+      ids.filter(id => !id || roomName.has(id)).forEach(id => {
+        const k = `${Number(ru.amount)}|${id}`;
+        if (!perRoom.has(k)) perRoom.set(k, []);
+        perRoom.get(k).push([ru.date_from || "", ru.date_to || ""]);
+      });
+    });
+    const groups = new Map();
+    perRoom.forEach((ranges, k) => {
+      const [amount, id] = k.split("|");
+      const merged = [];
+      ranges.sort((x, y) => x[0].localeCompare(y[0])).forEach(([f, t]) => {
+        const last = merged[merged.length - 1];
+        if (last && (!last[1] || f <= addDaysISO(last[1], 1))) { if (last[1] && (!t || t > last[1])) last[1] = t; }
+        else merged.push([f, t]);
+      });
+      const dates = merged.map(([f, t]) => f || t ? `${fmtDate(f) || "now"} to ${fmtDate(t) || "open"}` : "All dates").join(", ");
+      const g = `${amount}|${dates}`;
+      if (!groups.has(g)) groups.set(g, { amount: Number(amount), dates, rooms: [] });
+      if (id) groups.get(g).rooms.push(roomName.get(id));
+    });
+    return [...groups.values()].map(g => `<tr><td>Child with extra bed</td><td class="n">${fmtNum(g.amount)} ${esc(cur)}</td><td>${esc(g.dates)}</td><td>${g.rooms.length ? esc(g.rooms.join(", ")) : "All"}</td></tr>`).join("");
+  };
+  const sameAsAdult = childBedMissing ? `<p class="mnote"><b>Child with extra bed: same price as adult extra bed.</b>${childTextNotes.length ? " Check the child notes in Good to know." : ""}</p>
+    <div class="mbox"><table class="mrt"><thead><tr><th>Child</th><th>Price per night</th><th>Dates</th><th>Rooms</th></tr></thead><tbody>${sameAsAdultRows()}</tbody></table></div>` : "";
+  const childrenHtml = `<div class="mtwo"><div>${sameAsAdult}${childBedMissing && !childRows ? "" : childTable}${childNotes.map(r => `<p class="mnote">${esc(r.text || r.label.slice(CHILDNOTE_PREFIX.length))}</p>`).join("")}</div><div>${roomTable}</div></div>`;
 
   // ---- Rules ----
   const RULE_TYPE_LABEL = { min_stay: "Minimum stay", no_checkout: "No check-out", compulsory_meal: "Compulsory meal", surcharge: "Surcharge", cancellation: "Cancellation", deposit: "Deposit" };
@@ -1774,13 +1809,18 @@ async function renderHotelCard(hotelId, content) {
       if (i === 1 && g("eb2").checked && !(rt.extra_beds_max >= 2)) warn("No 2nd extra bed", `${rt.name} has no second extra bed. Child 2 is priced without one.`);
       const wantBed = i === 0 ? g("eb").checked : i === 1 && g("eb2").checked && rt.extra_beds_max >= 2;
       const r1 = wantBed ? (ageRule("extra_bed", age) || ageRule("child_price", age)) : (ageRule("child_price", age) || ageRule("extra_bed", age));
-      if (r1) {
+      if (wantBed && adultBed && !ageRule("extra_bed", age) && !ageRule("child_price", age)) {
+        const v = Number(adultBed.amount) * priced.length; extrasTotal += v;
+        lines.push([`Child ${i + 1}, ${age} years`, `Extra bed, same as adult: ${fmtNum(adultBed.amount)} per night`, v, ""]);
+        if (childTextNotes.length) warn("Check child note", childTextNotes.join(" · "));
+      } else if (r1) {
         const v = Number(r1.amount) * priced.length; extrasTotal += v;
         lines.push([`Child ${i + 1}, ${age} years`, `${r1.type === "extra_bed" ? "Extra bed" : "Sharing bed"}, ${fmtNum(r1.amount)} per night`, v, ""]);
       } else {
         const youngest = Math.min(...rules.filter(ru => (ru.type === "extra_bed" || ru.type === "child_price") && ru.age_from != null).map(ru => ru.age_from));
         if (isFinite(youngest) && age < youngest) lines.push([`Child ${i + 1}, ${age} years`, "free, under the child age", 0, ""]);
         else if (adultBed && age >= 12) { const v = Number(adultBed.amount) * priced.length; extrasTotal += v; lines.push([`Child ${i + 1}, ${age} years`, "counts as adult, extra bed", v, ""]); }
+        else if (adultBed) warn("Child price", `No child price for age ${age}. If the child needs an extra bed, tick the box: same price as adult (${fmtNum(adultBed.amount)}).`);
         else warn("Child price missing", `No child price for age ${age}. Check with AET.`);
       }
     });
