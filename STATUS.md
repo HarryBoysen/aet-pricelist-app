@@ -1,4 +1,3 @@
-[STATUS.md](https://github.com/user-attachments/files/36719365/STATUS.md)
 # Status: AET prisliste
 
 Fælles for AET (Brian) og Unique Travel (Ricko). Opdateres af den, der ændrer noget.
