@@ -1404,7 +1404,15 @@ async function renderHotelCard(hotelId, content) {
       long_text: single ? (single.text || "") : `${list.length} lines${dates.length ? ": " + dates.slice(0, 4).join(", ") + (dates.length > 4 ? " ..." : "") : ""}. See Rules below.`,
       room_type_id: null, visibility: "shared", scope: single && dates.length ? dates[0] : "" };
   }).filter(Boolean);
-  const allNotes = [...notes.filter(noteActive), ...ruleNotes].sort((a, b) => (a.kind === "warning" ? 0 : 1) - (b.kind === "warning" ? 0 : 1));
+  // Contract notes (rules labelled "Rate note") belong here, not in the Rules table. Same text across periods = one card.
+  const contractNotes = new Map();
+  rules.filter(r => r.type === "other" && r.label === "Rate note" && r.text && (!r.date_to || r.date_to >= today)).forEach(r => {
+    const text = r.text.replace(/\{\{\w:([\s\S]*?)\}\}/g, "$1").trim();
+    const roomId = (r.room_type_ids || [])[0] || null;
+    const key = `${roomId}|${text}`;
+    if (text && !contractNotes.has(key)) contractNotes.set(key, { kind: "tip", short_text: "Note", long_text: text, room_type_id: roomId, visibility: "shared" });
+  });
+  const allNotes = [...notes.filter(noteActive), ...ruleNotes, ...contractNotes.values()].sort((a, b) => (a.kind === "warning" ? 0 : 1) - (b.kind === "warning" ? 0 : 1));
   const orgName = id => id === AET_ORG_ID ? "AET" : (id ? "Unique Travel" : "AET, from contract");
   const gtkRows = allNotes.map(n => `<div class="gtk">
       <div class="gtk-ic ${n.kind === "warning" ? "warning" : "tip"}" aria-hidden="true">${n.kind === "warning" ? "!" : "i"}</div>
@@ -1588,6 +1596,7 @@ async function renderHotelCard(hotelId, content) {
   // ---- Rules ----
   const RULE_TYPE_LABEL = { min_stay: "Minimum stay", no_checkout: "No check-out", compulsory_meal: "Compulsory meal", surcharge: "Surcharge", cancellation: "Cancellation", deposit: "Deposit" };
   const ruleList = rules
+    .filter(r => r.label !== "Rate note")
     .filter(r => !(r.label && (r.label.toLowerCase().includes("promotion") || r.label.startsWith(OFFER_PREFIX) || r.label.startsWith(CHILDNOTE_PREFIX))))
     .filter(r => GTK_PROMOTE_TYPES.includes(r.type) ? (!r.date_to || r.date_to >= today) : (!(r.room_type_ids && r.room_type_ids.length) && r.text && r.text.trim()))
     // Adult and child lines of the same rule (e.g. "Compulsory Dinner" and "Compulsory Dinner (child 4-11 yrs)") stay together.
