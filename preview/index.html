@@ -1863,6 +1863,9 @@ async function renderHotelCard(hotelId, content) {
   // Layout copied from PriceCalc.dc.html: header with examples, a 6-column form, lines on the left, messages on the right.
   const nextDate = (mmdd) => { let y = Number(today.slice(0, 4)); let d = `${y}-${mmdd}`; if (d <= today) d = `${y + 1}-${mmdd}`; return d; };
   const ageOpts = `<option value="">None</option>${[...Array(18).keys()].map(a => `<option value="${a}">${a} year${a === 1 ? "" : "s"}</option>`).join("")}`;
+  // Adults choice goes up to the largest room in the hotel (at least 4).
+  const quoteMaxAdults = Math.max(4, ...quoteRooms.map(rt => Number(rt.max_adults ?? rt.max_persons) || 0));
+  const adultOpts = [...Array(quoteMaxAdults).keys()].map(i => `<option value="${i + 1}"${i === 1 ? " selected" : ""}>${i + 1}</option>`).join("");
   const quoteHtml = quoteRooms.length ? `<div class="qhead"><h2>Quick quote</h2><span class="qsub">Booked today ${fmtDate(today)} · try the examples:</span>
       <button type="button" class="qb" data-ex="${addDaysISO(today, 120)}|5">In 4 months, early bird</button>
       <button type="button" class="qb" data-ex="${nextDate("12-28")}|5">New Year</button>
@@ -1871,7 +1874,7 @@ async function renderHotelCard(hotelId, content) {
       <label class="f" style="grid-column: span 2">Room<select id="${qid("room")}">${quoteRooms.map(rt => `<option value="${esc(rt.id)}">${esc(rt.name)}</option>`).join("")}</select></label>
       <label class="f">Check-in<input type="date" id="${qid("in")}" value="${addDaysISO(today, 120)}"></label>
       <label class="f">Nights<input type="number" id="${qid("n")}" min="1" max="60" value="5"></label>
-      <label class="f">Adults<select id="${qid("ad")}"><option value="1">1</option><option value="2" selected>2</option><option value="3">3</option><option value="4">4</option></select></label>
+      <label class="f">Adults<select id="${qid("ad")}">${adultOpts}</select></label>
       <div class="f">Check-out<div id="${qid("out-date")}" style="font-size:14px;font-weight:400;padding:9px 0;color:#241D14"></div></div>
       <label class="f">Child 1 age<select id="${qid("c1")}">${ageOpts}</select></label>
       <label class="f" style="flex-direction:row;align-items:center;gap:8px;padding-top:20px"><input type="checkbox" id="${qid("eb")}"> Extra bed</label>
@@ -1918,7 +1921,7 @@ async function renderHotelCard(hotelId, content) {
     dates.forEach(d => {
       const day = rr.filter(r => onDay(r, d));
       if (!day.length) { missing++; nightly.push(null); return; }
-      const by = o => day.find(r => r.occupancy === o && r.pax == null);
+      const by = o => day.find(r => r.occupancy === o && r.pax == null) || day.find(r => r.occupancy === o);
       let price = null;
       if (unitRates.length) {
         const u = day.filter(r => r.occupancy === "per_unit").sort((a, b) => (a.pax || 0) - (b.pax || 0)).find(r => (r.pax || 99) >= persons) || day.find(r => r.occupancy === "per_unit");
@@ -1927,8 +1930,14 @@ async function renderHotelCard(hotelId, content) {
       if (price == null) {
         const occ = { 1: "single", 2: "double", 3: "triple", 4: "quad", 5: "quint", 6: "hex" };
         const exact = by(occ[adults]);
+        // No price for this exact number: the largest room price below it plus extra beds,
+        // or else the smallest room price above it (rooms priced only for 4, 5 or 6 people).
+        const below = [6, 5, 4, 3, 2].find(k => k < adults && by(occ[k]));
+        const above = [2, 3, 4, 5, 6].find(k => k > adults && by(occ[k]));
         if (exact) { price = Number(exact.amount); basis = adults === 1 ? "single occupancy" : `${adults} adults`; }
-        else { const dbl = by("double") || by("single"); if (dbl) { price = Number(dbl.amount); basis = "double occupancy"; extraAdults = Math.max(0, adults - 2); } }
+        else if (below) { price = Number(by(occ[below]).amount); basis = below === 2 ? "double occupancy" : `${below} adults`; extraAdults = adults - below; }
+        else if (adults <= 2 && by("single") && !by("double")) { price = Number(by("single").amount); basis = "single occupancy"; extraAdults = adults - 1; }
+        else if (above) { price = Number(by(occ[above]).amount); basis = above === 2 ? "double occupancy" : `room price for ${above} adults`; }
       }
       if (price == null) { missing++; nightly.push(null); return; }
       nightly.push({ d, price });
@@ -1980,6 +1989,7 @@ async function renderHotelCard(hotelId, content) {
     }
 
     // Extra adults on an extra bed
+    if (extraAdults && rt.extra_beds_max != null && extraAdults > rt.extra_beds_max) warn("Not enough extra beds", `${rt.name} has ${rt.extra_beds_max} extra bed${rt.extra_beds_max === 1 ? "" : "s"}. Check with the hotel.`);
     if (extraAdults) {
       if (adultBed) { const v = Number(adultBed.amount) * priced.length * extraAdults; extrasTotal += v; lines.push([`Extra bed, ${extraAdults} adult${extraAdults > 1 ? "s" : ""}`, `${fmtNum(adultBed.amount)} per night`, v, ""]); }
       else err("Extra bed price missing", "No adult extra bed price in the contract.");
