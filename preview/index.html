@@ -1915,7 +1915,7 @@ async function renderHotelCard(hotelId, content) {
     let roomTotal = 0, extrasTotal = 0, missing = 0, basis = "";
     const nightly = [];
     // Who needs paying beyond the room: extra adults, then children (1st child: extra bed price, 2nd: sharing price).
-    let extraAdults = 0, perUnit = null;
+    let extraAdults = 0, perUnit = null, roomCovers = null, adultDataOdd = false;
     const unitRates = rr.filter(r => r.occupancy === "per_unit");
     if (unitRates.length) { perUnit = Math.max(...unitRates.map(r => r.pax || 0)) || null; }
     dates.forEach(d => {
@@ -1925,7 +1925,16 @@ async function renderHotelCard(hotelId, content) {
       let price = null;
       if (unitRates.length) {
         const u = day.filter(r => r.occupancy === "per_unit").sort((a, b) => (a.pax || 0) - (b.pax || 0)).find(r => (r.pax || 99) >= persons) || day.find(r => r.occupancy === "per_unit");
-        if (u) { price = Number(u.amount); basis = `per room for up to ${u.pax || "?"} people`; }
+        if (u) {
+          price = Number(u.amount);
+          // A per-room price covers its stated number of people, otherwise those it includes breakfast for.
+          roomCovers = u.pax || rt.breakfast_for || null;
+          basis = roomCovers ? `per room for up to ${roomCovers} people` : "per room";
+          // Only charge extra beds when the room data agrees (max people = covered + extra beds).
+          const maxAd = rt.max_adults ?? maxP;
+          adultDataOdd = roomCovers && maxAd != null && maxAd - (rt.extra_beds_max || 0) > roomCovers;
+          if (roomCovers && adults > roomCovers && !adultDataOdd) extraAdults = adults - roomCovers;
+        }
       }
       if (price == null) {
         const occ = { 1: "single", 2: "double", 3: "triple", 4: "quad", 5: "quint", 6: "hex" };
@@ -1988,6 +1997,10 @@ async function renderHotelCard(hotelId, content) {
       if (notUsed.length) warn("Offer not combined", `${notUsed.join(", ")} also applies but cannot be combined. The best one is used.`);
     }
 
+    if (roomCovers && persons > roomCovers) {
+      if (adultDataOdd) warn("Check breakfast", `${rt.name} takes ${rt.max_adults ?? maxP} adults, but breakfast is registered for ${roomCovers}. Check with the hotel.`);
+      else warn("Extra person", `${rt.name} is for ${roomCovers} people. Person ${roomCovers + 1}${persons > roomCovers + 1 ? " and up" : ""} needs an extra bed or a child sharing price.`);
+    }
     // Extra adults on an extra bed
     if (extraAdults && rt.extra_beds_max != null && extraAdults > rt.extra_beds_max) warn("Not enough extra beds", `${rt.name} has ${rt.extra_beds_max} extra bed${rt.extra_beds_max === 1 ? "" : "s"}. Check with the hotel.`);
     if (extraAdults) {
