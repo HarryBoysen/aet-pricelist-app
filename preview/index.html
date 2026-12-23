@@ -2046,7 +2046,7 @@ async function renderHotelCard(hotelId, content) {
       if (!hit.length) return;
       const isChild = ru.age_from != null || ru.age_to != null;
       let count;
-      if (ru.type === "compulsory_meal") count = isChild ? kids.filter(a => a >= (ru.age_from ?? 0) && a <= (ru.age_to ?? 99)).length : adults + kids.filter(a => a >= 12).length;
+      if (ru.type === "compulsory_meal") count = isChild ? kids.filter(a => a >= (ru.age_from ?? 0) && a <= (ru.age_to ?? 99)).length : adults + kids.filter(a => a >= 12 && !rules.some(c => c.type === "compulsory_meal" && (c.age_from != null || c.age_to != null) && c.date_from === ru.date_from && a >= (c.age_from ?? 0) && a <= (c.age_to ?? 99))).length;
       else count = /person|pax/i.test(ru.per || "") ? (isChild ? kids.filter(a => a >= (ru.age_from ?? 0) && a <= (ru.age_to ?? 99)).length : adults) : 1;
       if (!count) return;
       const nightsHit = ru.type === "compulsory_meal" ? 1 : hit.length;
