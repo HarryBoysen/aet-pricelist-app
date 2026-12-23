@@ -2023,7 +2023,8 @@ async function renderHotelCard(hotelId, content) {
       if (i === 1 && g("eb2").checked && !(rt.extra_beds_max >= 2)) warn("No 2nd extra bed", `${rt.name} has no second extra bed. Child 2 is priced without one.`);
       const wantBed = i === 0 ? g("eb").checked : i === 1 && g("eb2").checked && rt.extra_beds_max >= 2;
       const r1 = wantBed ? (ageRule("extra_bed", age) || ageRule("child_price", age)) : (ageRule("child_price", age) || ageRule("extra_bed", age));
-      if (wantBed && adultBed && !ageRule("extra_bed", age) && !ageRule("child_price", age)) {
+      if (wantBed && !adultBed && !ageRule("extra_bed", age)) warn("No extra bed", `${rt.name} has no extra bed price. The child is priced without one.`);
+      if (wantBed && adultBed && !ageRule("extra_bed", age)) {
         const v = Number(adultBed.amount) * priced.length; extrasTotal += v;
         lines.push([`Child ${i + 1}, ${age} years`, `Extra bed, same as adult: ${fmtNum(adultBed.amount)} per night`, v, ""]);
         if (childTextNotes.length) warn("Check child note", childTextNotes.join(" · "));
