@@ -1636,13 +1636,14 @@ async function renderHotelCard(hotelId, content) {
     const text = r.text.replace(/\{\{\w:([\s\S]*?)\}\}/g, "$1").trim();
     const roomId = (r.room_type_ids || [])[0] || null;
     const key = `${roomId}|${text}`;
-    if (text && !contractNotes.has(key)) contractNotes.set(key, { kind: "tip", short_text: "Note", long_text: text, room_type_id: roomId, visibility: "shared" });
+    const head = /^Transfer to\/from hotel:\s*\n/i.exec(text);
+    if (text && !contractNotes.has(key)) contractNotes.set(key, { kind: "tip", short_text: head ? "Transfer to/from hotel" : "Note", long_text: head ? text.slice(head[0].length) : text, room_type_id: roomId, visibility: "shared" });
   });
   const allNotes = [...boardNotes, ...notes.filter(noteActive), ...ruleNotes, ...surchargeNotes, ...contractNotes.values()].sort((a, b) => (a.kind === "warning" ? 0 : 1) - (b.kind === "warning" ? 0 : 1));
   const orgName = id => id === AET_ORG_ID ? "AET" : (id ? "Unique Travel" : "AET, from contract");
   const gtkRows = allNotes.map(n => `<div class="gtk">
       <div class="gtk-ic ${n.kind === "warning" ? "warning" : "tip"}" aria-hidden="true">${n.kind === "warning" ? "!" : "i"}</div>
-      <div class="gtk-b"><b>${esc(n.short_text)}.</b> ${n.long_text ? esc(n.long_text) : ""}
+      <div class="gtk-b"><b>${esc(n.short_text)}.</b> ${n.long_text ? `<span style="white-space:pre-line${n.long_text.includes("\n") ? ";display:block" : ""}">${esc(n.long_text)}</span>` : ""}
         <div class="gtk-m">${n.room_type_id ? esc(roomName.get(n.room_type_id) || "Specific room") : "Whole hotel"}${n.scope ? " · " + esc(n.scope) : ""}${n.valid_from || n.valid_to ? ` · ${fmtDate(n.valid_from) || "now"} to ${fmtDate(n.valid_to) || "open"}` : ""} · ${esc(orgName(n.owner_org))}</div></div>
       <span class="pill ${n.visibility === "internal" ? "s" : "g"}">${n.visibility === "internal" ? "Only " + (n.owner_org === AET_ORG_ID ? "AET" : "Unique Travel") : (myOrgIds.includes(AET_ORG_ID) ? "Shared with Unique Travel" : "Shared with AET")}</span>
     </div>`).join("") || `<div class="gtk"><div class="muted">No notes yet.</div></div>`;
