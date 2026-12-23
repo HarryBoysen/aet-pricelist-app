@@ -1606,6 +1606,30 @@ async function renderHotelCard(hotelId, content) {
       long_text: single ? (single.text || "") : `${list.length} lines${dates.length ? ": " + dates.slice(0, 4).join(", ") + (dates.length > 4 ? " ..." : "") : ""}. See Rules below.`,
       room_type_id: null, visibility: "shared", scope: single && dates.length ? dates[0] : "" };
   }).filter(Boolean);
+  // ---- Full board / half board: read from the meal plan on the current rates, so wording and note follow the prices ----
+  const MEAL_WORD = { FB: "full board", HB: "half board" };
+  const hiddenRooms = new Set((roomTypes || []).filter(rt => rt.active === false).map(rt => rt.id));
+  const shownRates = liveRates.filter(r => !hiddenRooms.has(r.room_type_id) && !String(r.occupancy).startsWith("extra"));
+  // No current prices yet: go by the last season, so the hotel is still marked.
+  const lastTo = shownRates.reduce((m, r) => r.rate_periods.date_to > m ? r.rate_periods.date_to : m, "");
+  const curRates = shownRates.some(r => r.rate_periods.date_to >= today) ? shownRates.filter(r => r.rate_periods.date_to >= today) : shownRates.filter(r => r.rate_periods.date_to === lastTo);
+  // One plan for the whole list, or "" when it is breakfast or mixed.
+  const planOf = list => { const all = [...new Set(list.map(r => r.meal_plan))]; return all.length === 1 && MEAL_WORD[all[0]] ? all[0] : ""; };
+  const hotelBoard = planOf(curRates);
+  const boardNotes = [];
+  ["FB", "HB"].forEach(plan => {
+    const hit = curRates.filter(r => r.meal_plan === plan);
+    if (!hit.length) return;
+    const word = MEAL_WORD[plan];
+    const merged = [];
+    hit.map(r => [r.rate_periods.date_from, r.rate_periods.date_to]).sort((a, b) => a[0].localeCompare(b[0])).forEach(([f, t]) => {
+      const last = merged[merged.length - 1];
+      if (last && f <= addDaysISO(last[1], 1)) { if (t > last[1]) last[1] = t; } else merged.push([f, t]);
+    });
+    boardNotes.push({ kind: "tip", short_text: `This hotel includes ${word}${hotelBoard === plan ? "" : " in some periods"}`,
+      long_text: hotelBoard === plan ? "" : `${word[0].toUpperCase() + word.slice(1)}: ${merged.map(([f, t]) => `${fmtDate(f)} to ${fmtDate(t)}`).join(", ")}.`,
+      room_type_id: null, visibility: "shared" });
+  });
   // Contract notes (rules labelled "Rate note") belong here, not in the Rules table. Same text across periods = one card.
   const contractNotes = new Map();
   rules.filter(r => r.type === "other" && r.label === "Rate note" && r.text && (!r.date_to || r.date_to >= today)).forEach(r => {
@@ -1614,7 +1638,7 @@ async function renderHotelCard(hotelId, content) {
     const key = `${roomId}|${text}`;
     if (text && !contractNotes.has(key)) contractNotes.set(key, { kind: "tip", short_text: "Note", long_text: text, room_type_id: roomId, visibility: "shared" });
   });
-  const allNotes = [...notes.filter(noteActive), ...ruleNotes, ...surchargeNotes, ...contractNotes.values()].sort((a, b) => (a.kind === "warning" ? 0 : 1) - (b.kind === "warning" ? 0 : 1));
+  const allNotes = [...boardNotes, ...notes.filter(noteActive), ...ruleNotes, ...surchargeNotes, ...contractNotes.values()].sort((a, b) => (a.kind === "warning" ? 0 : 1) - (b.kind === "warning" ? 0 : 1));
   const orgName = id => id === AET_ORG_ID ? "AET" : (id ? "Unique Travel" : "AET, from contract");
   const gtkRows = allNotes.map(n => `<div class="gtk">
       <div class="gtk-ic ${n.kind === "warning" ? "warning" : "tip"}" aria-hidden="true">${n.kind === "warning" ? "!" : "i"}</div>
@@ -1698,7 +1722,7 @@ async function renderHotelCard(hotelId, content) {
       } else parts.push(`${rt.max_adults} adults`);
     } else if (rt.max_persons != null) parts.push(`max ${rt.max_persons} people`);
     if (rt.extra_beds_max) parts.push(`${rt.extra_beds_max} extra bed${rt.extra_beds_max === 1 ? "" : "s"}`);
-    if (rt.breakfast_for != null) parts.push(`${(ratesByRoom[rt.id] || []).some(r => r.meal_plan === "HB") ? "half board" : "breakfast"} for ${rt.breakfast_for}`);
+    if (rt.breakfast_for != null) parts.push(`${MEAL_WORD[planOf(curRates.filter(r => r.room_type_id === rt.id))] || "breakfast"} for ${rt.breakfast_for}`);
     return parts.join(" · ");
   }
 
@@ -1831,7 +1855,7 @@ async function renderHotelCard(hotelId, content) {
   const childNotes = generalRules.filter(ru => ru.label && ru.label.startsWith(CHILDNOTE_PREFIX));
   const childRows = [...childGroups.values()].map(g => `<tr><td>${esc(g.ru.label || CHILD_ROW_LABEL[g.ru.type] || "Child")}</td><td class="n">${g.ru.age_from ?? "?"} to ${g.ru.age_to ?? "?"}</td><td class="n">${g.ru.amount != null ? fmtNum(g.ru.amount) : "–"}</td><td>${g.rooms.length ? esc([...new Set(g.rooms)].join(", ")) : "All"}</td></tr>`).join("");
   const childTable = childRows ? `<div class="mbox"><table class="mrt"><thead><tr><th>Child</th><th>Age</th><th>Price</th><th>Rooms</th></tr></thead><tbody>${childRows}</tbody></table></div>` : `<div class="muted">No child prices registered yet.</div>`;
-  const roomTable = shownRooms.length ? `<div class="mbox"><table class="mrt"><thead><tr><th>Room</th><th>Max occupancy</th><th>Breakfast for</th></tr></thead><tbody>${shownRooms.map(rt => `<tr><td>${esc(rt.name)}</td><td>${esc(roomInfo(rt).split(" · ").filter(x => !/breakfast|half board/.test(x)).join(" · ") || "–")}</td><td class="n">${esc(rt.breakfast_for ?? "–")}</td></tr>`).join("")}</tbody></table></div>` : "";
+  const roomTable = shownRooms.length ? `<div class="mbox"><table class="mrt"><thead><tr><th>Room</th><th>Max occupancy</th><th>${hotelBoard ? (hotelBoard === "FB" ? "Full board for" : "Half board for") : "Breakfast for"}</th></tr></thead><tbody>${shownRooms.map(rt => `<tr><td>${esc(rt.name)}</td><td>${esc(roomInfo(rt).split(" · ").filter(x => !/breakfast|half board|full board/.test(x)).join(" · ") || "–")}</td><td class="n">${esc(rt.breakfast_for ?? (hotelBoard ? "All guests" : "–"))}</td></tr>`).join("")}</tbody></table></div>` : "";
   // AET rule: where a hotel has no child price, a child's extra bed costs the same as the adult extra bed.
   const isLive = ru => !ru.date_to || ru.date_to >= today;
   const childBedMissing = !childRules.some(ru => ru.type === "extra_bed" && isLive(ru)) &&
@@ -2009,7 +2033,10 @@ async function renderHotelCard(hotelId, content) {
     if (missing && mix.length && !mix.some(r => r.value_int === mixKey)) err("No price for this mix", `${rt.name} has no price for ${mixText(mixKey)}. Check with AET.`);
     else if (missing) err("No price", `${missing} of ${nights} night${nights === 1 ? "" : "s"} have no price in the published contract.`);
     const priced = nightly.filter(Boolean);
-    lines.push([`${rt.name}, ${priced.length} night${priced.length === 1 ? "" : "s"}`, `Room rate, ${basis === "2 adults" ? "double occupancy" : basis}`, roomTotal, ""]);
+    const stayPlans = [...new Set(dates.flatMap(d => rr.filter(r => onDay(r, d)).map(r => r.meal_plan)))];
+    const stayBoard = ["FB", "HB"].find(x => stayPlans.includes(x));
+    const boardText = stayBoard ? `, ${MEAL_WORD[stayBoard]}${stayPlans.length > 1 ? " on some nights" : ""}` : "";
+    lines.push([`${rt.name}, ${priced.length} night${priced.length === 1 ? "" : "s"}`, `Room rate, ${basis === "2 adults" ? "double occupancy" : basis}${boardText}`, roomTotal, ""]);
 
     // Offers: per night, best eligible tier per offer; combine only offers that name each other.
     const roomOffers = active.filter(o => !(o.room_type_ids && o.room_type_ids.length) || o.room_type_ids.includes(rt.id));
@@ -2053,7 +2080,7 @@ async function renderHotelCard(hotelId, content) {
     }
 
     if (roomCovers && persons > roomCovers) {
-      if (adultDataOdd) warn("Check breakfast", `${rt.name} takes ${rt.max_adults ?? maxP} adults, but breakfast is registered for ${roomCovers}. Check with the hotel.`);
+      if (adultDataOdd) warn("Check breakfast", `${rt.name} takes ${rt.max_adults ?? maxP} adults, but ${MEAL_WORD[hotelBoard] || "breakfast"} is registered for ${roomCovers}. Check with the hotel.`);
       // Children with their own child price (also 0 = free) are already covered.
       else if (persons - roomCovers > kids.filter(a => ageRule("child_price", a) || ageRule("extra_bed", a)).length) warn("Extra person", `${rt.name} is for ${roomCovers} people. Person ${roomCovers + 1}${persons > roomCovers + 1 ? " and up" : ""} needs an extra bed or a child sharing price.`);
     }
@@ -2127,7 +2154,7 @@ async function renderHotelCard(hotelId, content) {
   const updated = hotel.updated_at;
   const sections = [
     ["profile", "Profile", `<button type="button" class="qb editProfileBtn" style="min-height:28px;padding:3px 10px;font-size:12px">Edit profile</button>`, profileHtml],
-    ["rates", "Rates", `<span class="msechint">${esc(cur)} per room per night, breakfast included</span>`, ratesHtml],
+    ["rates", "Rates", `<span class="msechint">${esc(cur)} per room per night, ${hotelBoard ? MEAL_WORD[hotelBoard] + " included" : boardNotes.length ? "meals differ by period, see Good to know" : "breakfast included"}</span>`, ratesHtml],
     ["offers", "Offers", offerCards.length ? `<span class="msechint">${esc([`${offerCards.length} offer${offerCards.length === 1 ? "" : "s"}`, active.length && !active.some(o => o.on_meals) ? "not on meal plan supplements" : "", expiredOffers ? `${expiredOffers} expired hidden` : ""].filter(Boolean).join(" · "))}</span>` : "", offersHtml],
     ["children", "Children and rooms", "", childrenHtml],
     ["rules", "Rules", "", rulesHtml],
