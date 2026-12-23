@@ -1890,6 +1890,8 @@ async function renderHotelCard(hotelId, content) {
       <label class="f" style="flex-direction:row;align-items:center;gap:8px;padding-top:20px"><input type="checkbox" id="${qid("eb")}"> Extra bed</label>
       <label class="f">Child 2 age<select id="${qid("c2")}">${ageOpts}</select></label>
       <label class="f" style="flex-direction:row;align-items:center;gap:8px;padding-top:20px"><input type="checkbox" id="${qid("eb2")}"> Extra bed child 2</label>
+      <label class="f">Child 3 age<select id="${qid("c3")}">${ageOpts}</select></label>
+      <label class="f" style="flex-direction:row;align-items:center;gap:8px;padding-top:20px"><input type="checkbox" id="${qid("eb3")}"> Extra bed child 3</label>
       <input type="hidden" id="${qid("bk")}" value="${today}">
     </div>
     <div id="${qid("out")}"></div>` : `<div class="muted">No current prices to quote from.</div>`;
@@ -1899,7 +1901,7 @@ async function renderHotelCard(hotelId, content) {
     const rt = shownRooms.find(r => r.id === g("room").value);
     const checkin = g("in").value, nights = Math.max(1, Math.min(60, parseInt(g("n").value, 10) || 1));
     const adults = parseInt(g("ad").value, 10), booked = g("bk").value || today;
-    const kids = [g("c1").value, g("c2").value].filter(v => v !== "").map(Number);
+    const kids = [g("c1").value, g("c2").value, g("c3").value].filter(v => v !== "").map(Number);
     const lines = [], msgs = [];
     const err = (t, x) => msgs.push(["r", t, x]), warn = (t, x) => msgs.push(["y", t, x]);
     if (!rt || !checkin) { g("out").innerHTML = ""; return; }
@@ -2009,7 +2011,8 @@ async function renderHotelCard(hotelId, content) {
 
     if (roomCovers && persons > roomCovers) {
       if (adultDataOdd) warn("Check breakfast", `${rt.name} takes ${rt.max_adults ?? maxP} adults, but breakfast is registered for ${roomCovers}. Check with the hotel.`);
-      else warn("Extra person", `${rt.name} is for ${roomCovers} people. Person ${roomCovers + 1}${persons > roomCovers + 1 ? " and up" : ""} needs an extra bed or a child sharing price.`);
+      // Children with their own child price (also 0 = free) are already covered.
+      else if (persons - roomCovers > kids.filter(a => ageRule("child_price", a) || ageRule("extra_bed", a)).length) warn("Extra person", `${rt.name} is for ${roomCovers} people. Person ${roomCovers + 1}${persons > roomCovers + 1 ? " and up" : ""} needs an extra bed or a child sharing price.`);
     }
     // Extra adults on an extra bed
     if (extraAdults && rt.extra_beds_max != null && extraAdults > rt.extra_beds_max) warn("Not enough extra beds", `${rt.name} has ${rt.extra_beds_max} extra bed${rt.extra_beds_max === 1 ? "" : "s"}. Check with the hotel.`);
@@ -2020,8 +2023,8 @@ async function renderHotelCard(hotelId, content) {
     // Children: 1st child the extra bed price for its age, 2nd child the sharing price.
     kids.forEach((age, i) => {
       if (perUnit && persons <= perUnit) return; // included in the per-room price
-      if (i === 1 && g("eb2").checked && !(rt.extra_beds_max >= 2)) warn("No 2nd extra bed", `${rt.name} has no second extra bed. Child 2 is priced without one.`);
-      const wantBed = i === 0 ? g("eb").checked : i === 1 && g("eb2").checked && rt.extra_beds_max >= 2;
+      if (i > 0 && g(`eb${i + 1}`).checked && !(rt.extra_beds_max >= i + 1)) warn("Not enough extra beds", `${rt.name} has no extra bed number ${i + 1}. Child ${i + 1} is priced without one.`);
+      const wantBed = i === 0 ? g("eb").checked : g(`eb${i + 1}`).checked && rt.extra_beds_max >= i + 1;
       const r1 = wantBed ? (ageRule("extra_bed", age) || ageRule("child_price", age)) : (ageRule("child_price", age) || ageRule("extra_bed", age));
       if (wantBed && !adultBed && !ageRule("extra_bed", age)) warn("No extra bed", `${rt.name} has no extra bed price. The child is priced without one.`);
       if (wantBed && adultBed && !ageRule("extra_bed", age)) {
