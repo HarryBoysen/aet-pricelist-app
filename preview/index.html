@@ -1634,7 +1634,7 @@ async function renderHotelCard(hotelId, content) {
   liveRates.forEach(r => {
     const p = r.rate_periods; if (!p) return;
     const key = `${p.date_from}|${p.date_to}|${p.weekdays ?? 127}|${p.label || ""}`;
-    if (!periodMap.has(key)) periodMap.set(key, { key, from: p.date_from, to: p.date_to, label: p.weekdays != null && p.weekdays !== 127 ? (p.label || "some weekdays") : "", past: p.date_to < today });
+    if (!periodMap.has(key)) periodMap.set(key, { key, from: p.date_from, to: p.date_to, label: p.label || (p.weekdays != null && p.weekdays !== 127 ? "some weekdays" : ""), past: p.date_to < today });
   });
   // Imported placeholder periods (2020 to 2099) are not a season: their rates ("on request") show in every column instead.
   const isAnyDate = p => (p.to || "") >= "2090-01-01";
