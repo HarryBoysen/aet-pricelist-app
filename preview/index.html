@@ -1263,11 +1263,12 @@ async function exportCountryToExcel(country) {
   if (!hotelIds.length) { alert("No hotels found for " + country); return; }
 
   const [roomTypes, contracts, notes] = await Promise.all([
-    fetchInChunksAll(ids => sb.from("room_types").select("id,name,sort_order,hotel_id").in("hotel_id", ids), hotelIds),
+    fetchInChunksAll(ids => sb.from("room_types").select("id,name,sort_order,hotel_id,active").in("hotel_id", ids), hotelIds),
     fetchInChunksAll(ids => sb.from("contracts").select("id,hotel_id,season_label,valid_from,valid_to").in("hotel_id", ids).eq("status", "published"), hotelIds),
     fetchInChunksAll(ids => sb.from("hotel_notes").select("hotel_id,kind,short_text,long_text,room_type_id").in("hotel_id", ids).eq("visibility", "shared").is("archived_at", null), hotelIds),
   ]);
   const roomTypeById = {}; roomTypes.forEach(r => roomTypeById[r.id] = r);
+  const mixRows = contracts.length ? await fetchInChunksAll(ids => sb.from("rules").select("amount,value_int,date_from,date_to,room_type_ids").eq("label", "Combo price").in("contract_id", ids), contracts.map(c => c.id)) : [];
   const contractIdSet = new Set(contracts.map(c => c.id));
   const cByHotel = {}; contracts.forEach(c => (cByHotel[c.hotel_id] = cByHotel[c.hotel_id] || []).push(c));
 
@@ -1302,9 +1303,10 @@ async function exportCountryToExcel(country) {
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(coverRows), "Overview");
 
   hotelsInCountry.forEach(h => {
-    const hotelRoomTypes = roomTypes.filter(r => r.hotel_id === h.id).sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+    const hotelRoomTypes = roomTypes.filter(r => r.hotel_id === h.id && r.active !== false).sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
     const rateRows = [];
     hotelRoomTypes.forEach(rt => (ratesByRoom[rt.id] || []).forEach(r => {
+      if (mixRows.some(m => (m.room_type_ids || []).includes(rt.id))) return; // listed per mix below
       if (r.amount == null && !r.on_request) return;
       rateRows.push({
         "Room type": rt.name,
@@ -1314,6 +1316,12 @@ async function exportCountryToExcel(country) {
         "_sort": r.rate_periods?.date_from || "",
         "Price": r.on_request ? "On request" : r.amount, "Currency": h.currency || "",
       });
+    }));
+    hotelRoomTypes.forEach(rt => mixRows.filter(m => (m.room_type_ids || []).includes(rt.id)).sort((a, b) => a.value_int - b.value_int || String(a.date_from).localeCompare(String(b.date_from))).forEach(m => {
+      const a = Math.floor(m.value_int / 10), c = m.value_int % 10;
+      rateRows.push({ "Room type": rt.name, "Occupancy": `${a} adult${a === 1 ? "" : "s"}${c ? ` + ${c} child${c === 1 ? "" : "ren"}` : ""}`,
+        "Meal plan": (ratesByRoom[rt.id] || []).map(r => r.meal_plan).find(Boolean) || "", "Valid from": fmtDate(m.date_from), "Valid to": fmtDate(m.date_to),
+        "_sort": m.date_from || "", "Price": Number(m.amount), "Currency": h.currency || "" });
     }));
     rateRows.sort((a, b) => a["Room type"] === b["Room type"] ? a._sort.localeCompare(b._sort) : 0);
     rateRows.forEach(r => delete r._sort);
@@ -1618,10 +1626,31 @@ async function renderHotelCard(hotelId, content) {
     <div class="addnote">
       <input type="text" id="newNoteText" placeholder="Write a short note, e.g. No pool, or Low tide in the afternoon Nov to Apr" aria-label="New note" style="flex:1 1 320px">
       <select id="newNoteKind" aria-label="Note type"><option value="warning">Warning</option><option value="tip">Tip</option></select>
-      <select id="newNoteRoom" aria-label="Applies to"><option value="">Whole hotel</option>${(roomTypes || []).map(rt => `<option value="${esc(rt.id)}">${esc(rt.name)}</option>`).join("")}</select>
+      <select id="newNoteRoom" aria-label="Applies to"><option value="">Whole hotel</option>${(roomTypes || []).filter(rt => rt.active !== false).map(rt => `<option value="${esc(rt.id)}">${esc(rt.name)}</option>`).join("")}</select>
       <label class="muted"><input type="checkbox" id="newNoteShared" style="min-height:0"> Share with all partners</label>
       <button id="addNoteBtn" type="button">Add note</button>
     </div></div>`;
+
+  // ---- Mix prices: a room price per exact number of adults and children (rules labelled "Combo price", value_int = adults * 10 + children) ----
+  const mixRules = rules.filter(r => r.label === "Combo price" && r.amount != null && r.value_int != null);
+  const mixFor = rt => mixRules.filter(r => (r.room_type_ids || []).includes(rt.id));
+  const mixText = v => { const a = Math.floor(v / 10), c = v % 10; return `${a} adult${a === 1 ? "" : "s"}${c ? ` + ${c} child${c === 1 ? "" : "ren"}` : ""}`; };
+  function mixTables(rt, mix) {
+    const keys = [...new Set(mix.filter(r => state.showPast || !r.date_to || r.date_to >= today).map(r => `${r.date_from || ""}|${r.date_to || ""}`))].sort();
+    if (!keys.length) return "";
+    const adultsList = [...new Set(mix.map(r => Math.floor(r.value_int / 10)))].sort((a, b) => a - b);
+    const maxKids = Math.max(...mix.map(r => r.value_int % 10));
+    const cols = [...Array(maxKids + 1).keys()];
+    const cell = "padding:3px 9px";
+    const blocks = keys.map(k => {
+      const [from, to] = k.split("|");
+      const inPeriod = mix.filter(r => `${r.date_from || ""}|${r.date_to || ""}` === k);
+      return `<div><div class="msub" style="font-weight:600">${esc(from)} to ${esc(to)}</div><table style="border-collapse:collapse;font-size:13px"><thead><tr><th style="${cell};text-align:left">Adults</th>${cols.map(c => `<th style="${cell};text-align:right">${c ? `+${c} child${c === 1 ? "" : "ren"}` : "No child"}</th>`).join("")}</tr></thead><tbody>${adultsList.map(a => `<tr style="border-top:1px solid #E6DCC3"><td style="${cell}">${a}</td>${cols.map(c => { const hit = inPeriod.find(r => r.value_int === a * 10 + c); return `<td class="n" style="${cell};text-align:right">${hit ? fmtNum(Number(hit.amount)) : "–"}</td>`; }).join("")}</tr>`).join("")}</tbody></table></div>`;
+    }).join("");
+    const meal = (ratesByRoom[rt.id] || []).map(r => r.meal_plan).find(Boolean);
+    const lo = mix[0].age_from, hi = mix[0].age_to;
+    return `<tr><td colspan="7"><div class="msub" style="margin-bottom:6px">Price per room per night${meal ? `, ${meal === "FB" ? "full board" : esc(meal)}` : ""}${lo != null && hi != null ? `. Child = ${lo}-${hi} years` : ""}.</div><div style="display:flex;flex-wrap:wrap;gap:16px 28px">${blocks}</div></td></tr>`;
+  }
 
   // ---- Rates: one matrix, rooms as rows, periods as columns ----
   const OCC_ORDER = { single: 1, double: 2, triple: 3, quad: 4, quint: 5, hex: 6, per_unit: 7 };
@@ -1702,6 +1731,7 @@ async function renderHotelCard(hotelId, content) {
     all.forEach(r => { const k = pkey(r); if (!byPeriod.has(k)) byPeriod.set(k, []); byPeriod.get(k).push(r); });
     const facts = [rt.room_count ? `${rt.room_count} rooms` : "", rt.size_m2 ? `${rt.size_m2} m²` : "", rt.beds || ""].filter(Boolean).join(" · ");
     const head = `<tr class="room"><td colspan="7">${esc(rt.name)}${facts ? ` <span style="font-weight:400;color:#73654E">· ${esc(facts)}</span>` : ""}${rt.notes ? `<div class="msub" style="font-weight:600;color:#6B5711;white-space:pre-line">${esc(rt.notes.replace(/\{\{\w:([\s\S]*?)\}\}/g, "$1").trim())}</div>` : ""}</td></tr>`;
+    if (mixFor(rt).length) return head + mixTables(rt, mixFor(rt));
     const lines = periods.map(p => {
       const list = (byPeriod.get(p.key) || []).slice().sort((a, b) => (OCC_ORDER[a.occupancy] || 9) - (OCC_ORDER[b.occupancy] || 9) || (a.pax || 0) - (b.pax || 0));
       const main = list.filter(r => !String(r.occupancy).startsWith("extra"));
@@ -1924,6 +1954,10 @@ async function renderHotelCard(hotelId, content) {
       (ru.age_from != null || ru.age_to != null) && (!(ru.room_type_ids && ru.room_type_ids.length) || ru.room_type_ids.includes(rt.id)));
     const adultBed = rules.find(ru => ru.type === "extra_bed" && ru.amount != null && ru.age_from == null && ru.age_to == null && onCheckin(ru) &&
       (!(ru.room_type_ids && ru.room_type_ids.length) || ru.room_type_ids.includes(rt.id)));
+    // Rooms priced per exact mix: children inside the age band count as children, older ones as adults.
+    const mix = mixFor(rt);
+    const mixLo = mix.length ? mix[0].age_from ?? 0 : 0, mixHi = mix.length ? mix[0].age_to ?? 17 : 17;
+    const mixKey = (adults + kids.filter(a => a > mixHi).length) * 10 + kids.filter(a => a >= mixLo && a <= mixHi).length;
     let roomTotal = 0, extrasTotal = 0, missing = 0, basis = "";
     const nightly = [];
     // Who needs paying beyond the room: extra adults, then children (1st child: extra bed price, 2nd: sharing price).
@@ -1931,6 +1965,14 @@ async function renderHotelCard(hotelId, content) {
     const unitRates = rr.filter(r => r.occupancy === "per_unit");
     if (unitRates.length) { perUnit = Math.max(...unitRates.map(r => r.pax || 0)) || null; }
     dates.forEach(d => {
+      if (mix.length) {
+        const m = mix.find(r => r.value_int === mixKey && (!r.date_from || r.date_from <= d) && (!r.date_to || r.date_to >= d));
+        if (!m) { missing++; nightly.push(null); return; }
+        basis = mixText(mixKey);
+        nightly.push({ d, price: Number(m.amount) });
+        roomTotal += Number(m.amount);
+        return;
+      }
       const day = rr.filter(r => onDay(r, d));
       if (!day.length) { missing++; nightly.push(null); return; }
       const by = o => day.find(r => r.occupancy === o && r.pax == null) || day.find(r => r.occupancy === o);
@@ -1964,7 +2006,8 @@ async function renderHotelCard(hotelId, content) {
       nightly.push({ d, price });
       roomTotal += price;
     });
-    if (missing) err("No price", `${missing} of ${nights} night${nights === 1 ? "" : "s"} have no price in the published contract.`);
+    if (missing && mix.length && !mix.some(r => r.value_int === mixKey)) err("No price for this mix", `${rt.name} has no price for ${mixText(mixKey)}. Check with AET.`);
+    else if (missing) err("No price", `${missing} of ${nights} night${nights === 1 ? "" : "s"} have no price in the published contract.`);
     const priced = nightly.filter(Boolean);
     lines.push([`${rt.name}, ${priced.length} night${priced.length === 1 ? "" : "s"}`, `Room rate, ${basis === "2 adults" ? "double occupancy" : basis}`, roomTotal, ""]);
 
@@ -2022,6 +2065,11 @@ async function renderHotelCard(hotelId, content) {
     }
     // Children: 1st child the extra bed price for its age, 2nd child the sharing price.
     kids.forEach((age, i) => {
+      if (mix.length) {
+        if (age < mixLo) warn("Child under " + mixLo, `The price list only covers children from ${mixLo} years. Check the price for age ${age} with AET.`);
+        else if (age > mixHi) lines.push([`Child ${i + 1}, ${age} years`, "counted as adult in the room price", 0, ""]);
+        return;
+      }
       if (perUnit && persons <= perUnit) return; // included in the per-room price
       if (i > 0 && g(`eb${i + 1}`).checked && !(rt.extra_beds_max >= i + 1)) warn("Not enough extra beds", `${rt.name} has no extra bed number ${i + 1}. Child ${i + 1} is priced without one.`);
       const wantBed = i === 0 ? g("eb").checked : g(`eb${i + 1}`).checked && rt.extra_beds_max >= i + 1;
