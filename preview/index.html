@@ -1508,6 +1508,8 @@ async function renderHotelCard(hotelId, content) {
     contractIds.length ? fetchAll(() => sb.from("rules").select("id,type,label,text,amount,amount_type,per,value_int,date_from,date_to,age_from,age_to,room_type_ids").in("contract_id", contractIds)) : [],
   ]);
   const notes = notesByHotel[hotelId] || [];
+  // "ChildNote: Pair 0-4 + 5-11" = one price per night for 2 children sharing a room with 2 adults (1 extra bed).
+  const pairRules = rules.map(ru => { const m = /^ChildNote: Pair (\d+)-(\d+) \+ (\d+)-(\d+)$/.exec(ru.label || ""); return m && ru.amount != null ? { ...ru, a: [+m[1], +m[2]], b: [+m[3], +m[4]] } : null; }).filter(Boolean);
   const offers = offersByHotel[hotelId] || [];
   const today = todayISO();
   const cur = hotel.currency || "";
@@ -1712,7 +1714,7 @@ async function renderHotelCard(hotelId, content) {
     const total = rt.max_persons ?? rt.max_adults;
     const low = Math.min(Math.max(total - rt.max_children, 1), rt.max_adults);
     const out = [];
-    for (let a = rt.max_adults; a >= low; a--) out.push([a, Math.max(Math.min(rt.max_children, total - a), 0)]);
+    for (let a = rt.max_adults; a >= low; a--) out.push([a, pairRules.length && a > 2 ? 0 : Math.max(Math.min(rt.max_children, total - a), 0)]);
     return out;
   }
   function roomInfo(rt) {
@@ -1853,7 +1855,7 @@ async function renderHotelCard(hotelId, content) {
     if (!childGroups.has(key)) childGroups.set(key, { ru, rooms: [] });
     (ru.room_type_ids || []).forEach(id => roomName.get(id) && childGroups.get(key).rooms.push(roomName.get(id)));
   });
-  const childNotes = generalRules.filter(ru => ru.label && ru.label.startsWith(CHILDNOTE_PREFIX));
+  const childNotes = generalRules.filter(ru => ru.label && ru.label.startsWith(CHILDNOTE_PREFIX)).sort((a, b) => (a.value_int ?? 999) - (b.value_int ?? 999));
   const childRows = [...childGroups.values()].map(g => `<tr><td>${esc(g.ru.label || CHILD_ROW_LABEL[g.ru.type] || "Child")}</td><td class="n">${g.ru.age_from ?? "?"} to ${g.ru.age_to ?? "?"}</td><td class="n">${g.ru.amount != null ? fmtNum(g.ru.amount) : "–"}</td><td>${g.rooms.length ? esc([...new Set(g.rooms)].join(", ")) : "All"}</td></tr>`).join("");
   const childTable = childRows ? `<div class="mbox"><table class="mrt"><thead><tr><th>Child</th><th>Age</th><th>Price</th><th>Rooms</th></tr></thead><tbody>${childRows}</tbody></table></div>` : `<div class="muted">No child prices registered yet.</div>`;
   const roomTable = shownRooms.length ? `<div class="mbox"><table class="mrt"><thead><tr><th>Room</th><th>Max occupancy</th><th>${hotelBoard ? (hotelBoard === "FB" ? "Full board for" : "Half board for") : "Breakfast for"}</th></tr></thead><tbody>${shownRooms.map(rt => `<tr><td>${esc(rt.name)}</td><td>${esc(roomInfo(rt).split(" · ").filter(x => !/breakfast|half board|full board/.test(x)).join(" · ") || "–")}</td><td class="n">${esc(rt.breakfast_for ?? (hotelBoard ? "All guests" : "–"))}</td></tr>`).join("")}</tbody></table></div>` : "";
@@ -1971,6 +1973,7 @@ async function renderHotelCard(hotelId, content) {
     const maxP = rt.max_persons ?? rt.max_adults;
     if (maxP != null && persons > maxP) err("Too many people", `${rt.name} takes max ${maxP} people (${maxShort(rt)}).`);
     if (rt.max_adults != null && adults > rt.max_adults) err("Too many adults", `${rt.name} takes max ${rt.max_adults} adults.`);
+    if (pairRules.length && kids.length && (adults > 2 || kids.length > 2)) err("Too many people", `${rt.name} takes 3 adults, or 2 adults + 2 children.`);
 
     // Extra bed and child prices must be the ones valid on the check-in date, never an old season's.
     const onCheckin = ru => (!ru.date_from || ru.date_from <= checkin) && (!ru.date_to || ru.date_to >= checkin);
@@ -2094,7 +2097,22 @@ async function renderHotelCard(hotelId, content) {
     // Children: 1st child the extra bed price for its age, 2nd child the sharing price.
     // AET rule: no child sharing price = the child needs an extra bed (unless the room price or breakfast already covers the child).
     let spare = singleRate ? 0 : Math.max(0, Math.max(rt.breakfast_for || 0, paidFor) - adults), bedsUsed = extraAdults, autoBeds = 0;
+    // 2 adults + 2 children: the hotel's package price replaces the price per child.
+    const usePair = pairRules.length > 0 && kids.length === 2 && adults === 2 && !mix.length;
+    if (usePair) {
+      const [x, y] = kids, within = (age, band) => age >= band[0] && age <= band[1];
+      const p = pairRules.find(ru => onCheckin(ru) && ((within(x, ru.a) && within(y, ru.b)) || (within(y, ru.a) && within(x, ru.b))) && (!(ru.room_type_ids && ru.room_type_ids.length) || ru.room_type_ids.includes(rt.id)));
+      if (p) {
+        const v = Number(p.amount) * priced.length; extrasTotal += v;
+        lines.push([`2 children, ${x} and ${y} years`, `1 extra bed, ${fmtNum(p.amount)} per night for both`, v, ""]);
+      }
+      else if (x >= 12 && y >= 12) err("Too many adults", "Children from 12 years count as adults.");
+      else if (x >= 12 || y >= 12) err("Second room required", "One child under 12 and one from 12 years: a second room is compulsory.");
+      else warn("Child price missing", "No price for these 2 children. Check with AET.");
+    }
+    else if (pairRules.length && kids.length === 2 && adults === 1) warn("Check child price", "The prices for 2 children are with 2 adults. Check with AET.");
     kids.forEach((age, i) => {
+      if (usePair) return;
       if (mix.length) {
         if (age < mixLo) warn("Child under " + mixLo, `The price list only covers children from ${mixLo} years. Check the price for age ${age} with AET.`);
         else if (age > mixHi) lines.push([`Child ${i + 1}, ${age} years`, "counted as adult in the room price", 0, ""]);
