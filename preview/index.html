@@ -2100,6 +2100,9 @@ async function renderHotelCard(hotelId, content) {
     // 2 adults + 2 children: the hotel's package price replaces the price per child.
     const usePair = pairRules.length > 0 && kids.length === 2 && adults === 2 && !mix.length;
     if (usePair) {
+      // The package price includes the extra bed(s) the room has; ticking more gives a warning.
+      const ticked = [g("eb"), g("eb2")].filter(c => c && c.checked).length, beds = rt.extra_beds_max || 0;
+      if (ticked > beds) warn("Not enough extra beds", `${rt.name} has ${beds} extra bed${beds === 1 ? "" : "s"}. The price for 2 children includes it.`);
       const [x, y] = kids, within = (age, band) => age >= band[0] && age <= band[1];
       const p = pairRules.find(ru => onCheckin(ru) && ((within(x, ru.a) && within(y, ru.b)) || (within(y, ru.a) && within(x, ru.b))) && (!(ru.room_type_ids && ru.room_type_ids.length) || ru.room_type_ids.includes(rt.id)));
       if (p) {
