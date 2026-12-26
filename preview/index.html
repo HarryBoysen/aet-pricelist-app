@@ -2086,7 +2086,7 @@ async function renderHotelCard(hotelId, content) {
     if (roomCovers && persons > roomCovers) {
       if (adultDataOdd) warn("Check breakfast", `${rt.name} takes ${rt.max_adults ?? maxP} adults, but ${MEAL_WORD[hotelBoard] || "breakfast"} is registered for ${roomCovers}. Check with the hotel.`);
       // Children with their own child price (also 0 = free) are already covered.
-      else if (persons - roomCovers > kids.filter(a => ageRule("child_price", a) || ageRule("extra_bed", a)).length) warn("Extra person", `${rt.name} is for ${roomCovers} people. Person ${roomCovers + 1}${persons > roomCovers + 1 ? " and up" : ""} needs an extra bed or a child sharing price.`);
+      else if (persons - roomCovers - extraAdults > kids.filter(a => ageRule("child_price", a) || ageRule("extra_bed", a)).length) warn("Extra person", `${rt.name} is for ${roomCovers} people. Person ${roomCovers + 1}${persons > roomCovers + 1 ? " and up" : ""} needs an extra bed or a child sharing price.`);
     }
     // Extra adults on an extra bed
     if (extraAdults && rt.extra_beds_max != null && extraAdults > rt.extra_beds_max) warn("Not enough extra beds", `${rt.name} has ${rt.extra_beds_max} extra bed${rt.extra_beds_max === 1 ? "" : "s"}. Check with the hotel.`);
@@ -2114,16 +2114,23 @@ async function renderHotelCard(hotelId, content) {
       else warn("Child price missing", "No price for these 2 children. Check with AET.");
     }
     else if (pairRules.length && kids.length === 2 && adults === 1) warn("Check child price", "The prices for 2 children are with 2 adults. Check with AET.");
+    // Per-room price for a stated number of people: children fill the places the adults leave free
+    // (youngest first), so only the children beyond that number pay.
+    const inRoom = new Set(perUnit && roomCovers && persons > roomCovers ? kids.map((a, i) => [a, i]).sort((x, y) => x[0] - y[0]).slice(0, Math.max(0, roomCovers - adults)).map(x => x[1]) : []);
+    if (inRoom.size && !usePair) {
+      const ticked = [g("eb"), g("eb2"), g("eb3")].filter((c, i) => i < kids.length && c && c.checked).length, beds = rt.extra_beds_max || 0;
+      if (ticked > beds) warn("Not enough extra beds", `${rt.name} has ${beds} extra bed${beds === 1 ? "" : "s"}.`);
+    }
     kids.forEach((age, i) => {
-      if (usePair) return;
+      if (usePair || inRoom.has(i)) return;
       if (mix.length) {
         if (age < mixLo) warn("Child under " + mixLo, `The price list only covers children from ${mixLo} years. Check the price for age ${age} with AET.`);
         else if (age > mixHi) lines.push([`Child ${i + 1}, ${age} years`, "counted as adult in the room price", 0, ""]);
         return;
       }
       if (perUnit && persons <= perUnit) return; // included in the per-room price
-      if (i > 0 && g(`eb${i + 1}`).checked && !(rt.extra_beds_max >= i + 1)) warn("Not enough extra beds", `${rt.name} has no extra bed number ${i + 1}. Child ${i + 1} is priced without one.`);
-      const wantBed = i === 0 ? g("eb").checked : g(`eb${i + 1}`).checked && rt.extra_beds_max >= i + 1;
+      if (!inRoom.size && i > 0 && g(`eb${i + 1}`).checked && !(rt.extra_beds_max >= i + 1)) warn("Not enough extra beds", `${rt.name} has no extra bed number ${i + 1}. Child ${i + 1} is priced without one.`);
+      const wantBed = i === 0 ? g("eb").checked : g(`eb${i + 1}`).checked && (rt.extra_beds_max >= i + 1 || inRoom.size > 0);
       const r1 = wantBed ? (ageRule("extra_bed", age) || ageRule("child_price", age)) : (ageRule("child_price", age) || ageRule("extra_bed", age));
       if (wantBed && !adultBed && !ageRule("extra_bed", age)) warn("No extra bed", `${rt.name} has no extra bed price. The child is priced without one.`);
       if (wantBed && adultBed && !ageRule("extra_bed", age)) {
