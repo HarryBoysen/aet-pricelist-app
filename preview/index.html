@@ -2099,6 +2099,8 @@ async function renderHotelCard(hotelId, content) {
     // Children: 1st child the extra bed price for its age, 2nd child the sharing price.
     // AET rule: no child sharing price = the child needs an extra bed (unless the room price or breakfast already covers the child).
     let spare = singleRate ? 0 : Math.max(0, Math.max(rt.breakfast_for || 0, paidFor) - adults), bedsUsed = extraAdults, autoBeds = 0;
+    const family = (rt.breakfast_for || 0) > 2;
+    if (family) spare = Math.max(0, spare - kids.filter(a => Number((ageRule("child_price", a) || {}).amount) === 0 && ageRule("child_price", a)).length);
     // 2 adults + 2 children: the hotel's package price replaces the price per child.
     const usePair = pairRules.length > 0 && kids.length === 2 && adults === 2 && !mix.length;
     if (usePair) {
@@ -2151,6 +2153,7 @@ async function renderHotelCard(hotelId, content) {
           lines.push([`Child ${i + 1}, ${age} years`, `Extra bed required (no child sharing price), same as adult: ${fmtNum(adultBed.amount)} per night`, v, ""]);
           if (childTextNotes.length) warn("Check child note", childTextNotes.join(" · "));
         }
+        else if (adultBed && family) { spare--; lines.push([`Child ${i + 1}, ${age} years`, "included in the room price", 0, ""]); }
         else if (adultBed) { spare--; warn("Child price", `No child price for age ${age}. If the child needs an extra bed, tick the box: same price as adult (${fmtNum(adultBed.amount)}).`); }
         else warn("Child price missing", `No child price for age ${age}. Check with AET.`);
       }
