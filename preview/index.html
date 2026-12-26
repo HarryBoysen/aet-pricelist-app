@@ -1783,7 +1783,7 @@ async function renderHotelCard(hotelId, content) {
       const anyDate = all.filter(r => (r.rate_periods.date_to || "") >= "2090-01-01" && !String(r.occupancy).startsWith("extra"));
       if (!anyDate.length) return "";
       const priced = anyDate.filter(r => !r.on_request && r.amount != null);
-      return head + `<tr><td>${esc(rt.name)}</td>${priced.length ? `<td class="n" colspan="2">Any date</td><td class="n">–</td><td class="n">${fmtNum(Math.min(...priced.map(r => r.amount)))}</td><td class="n">–</td>` : `<td class="n" colspan="5">On request</td>`}<td class="n">${esc(maxPeople(rt))}</td></tr>`;
+      return head + `<tr><td>${esc(rt.name)}</td>${priced.length ? `<td class="n" colspan="2">Any date</td><td class="n">–</td><td class="n">${fmtNum(Math.min(...priced.map(r => r.amount)))}</td><td class="n">${extraBedIn(rt, anyDate, { from: today, to: "2099-12-31" })}</td>` : `<td class="n" colspan="5">On request</td>`}<td class="n">${esc(maxPeople(rt))}</td></tr>`;
     }
     return head + lines.join("");
   }).join("");
